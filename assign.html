@@ -390,7 +390,8 @@ const $ = function(id){ return document.getElementById(id); };
 // ★v7.42 日付の書き方を1か所に集約。予定=8/29(土) / シフト=8/29（0詰めなし）
 // ★v7.43 画面に版数を出す。LINEはキャッシュが強く「どのファイルを見ているか」が分からなくなる。
 //   ここが古いままなら、エンドポイントURLの ?v= を上げてください。
-const APP_VER = 'v8.48';   // ★v8.48 新人の一覧に「いま何番目のお願いか」を出す
+const APP_VER = 'v8.49';   // ★v8.49 清掃予定（人ごとの列・未アサインの箱）に滞在期間を出す
+// const APP_VER = 'v8.48';   // ★v8.48 新人の一覧に「いま何番目のお願いか」を出す
 // const APP_VER = 'v8.47';   // ★v8.47 新人登録は公式LINEのボタン→入力画面→管理グループで承認。ここは一覧だけ
 // const APP_VER = 'v8.46';   // ★v8.46 新人登録は番号の発行だけ（氏名・Gmailは本人がLINEで送る）
 // const APP_VER = 'v8.45';   // ★v8.45 スタッフタブから新しいスタッフを登録（登録コードでLINEを結び付け）
@@ -711,6 +712,11 @@ function cancelledOf(ymd){
 }
 // ★v8.41 キャンセルを出すか
 function showCan(){ try { return !!$('f-can').checked; } catch(e){ return false; } }
+// ★v8.49 滞在期間「11/24〜11/27 3泊 4名」。日付が取れないときは泊数・人数だけ（取れない項目は出さない）
+function stayShort(j){
+  const d = (j.inD && j.outD) ? fmtMD(j.inD)+'〜'+fmtMD(j.outD)+' ' : '';
+  return d + (j.nights ? j.nights+'泊 ' : '') + (j.guests ? j.guests+'名 ' : '');
+}
 // ★v8.41 直せるか。サーバーの editable を正とする（無い古い版は従来どおり過去は不可）
 function canEdit(j){ return (j.editable === undefined) ? !j.isPast : !!j.editable; }
 function staffOf(name){
@@ -875,6 +881,7 @@ function drawJobs(){
                 return '<div class="tcard" onclick="openEdit(\''+esc(j.jobKey)+'\')">'
                      + '<span class="p">'+esc(j.prop)
                      +   '<small>'+esc(j.start||'--:--')+'〜'+esc(j.end||'--:--')
+                     +   (stayShort(j)?' ／ 滞在 '+esc(stayShort(j)).trim():'')   // ★v8.49
                      +   (j.std?' ／ 標準'+esc(j.std):'')
                      +   (j.nextIn===j.ymd?' ／ 次回IN '+esc(j.inT||'')+' ⚠️':'')+'</small></span>'
                      + '<span class="n">あと'+rest+'名<em>'+(j.staff.length)+'/'+(j.need||'—')+'</em></span></div>';
@@ -960,7 +967,7 @@ function drawJobs(){
                   })()+'</div>'
             +     '<div class="d">'
             +       (isChk ? ('清掃 '+esc((st.j.cleanStaff||st.j.staff||[]).join('・')))
-                           : ((st.j.nights?st.j.nights+'泊 ':'')+(st.j.guests?st.j.guests+'名 ':'')
+                           : (esc(stayShort(st.j))   // ★v8.49 滞在期間
                               +(st.j.std?'／ 標準'+esc(st.j.std):'')
                               +(st.j.nextIn?' ／ 次回IN <b>'+esc(fmtMD(st.j.nextIn))+' '+esc(st.j.inT||'')+'</b>'
                                  +(st.j.nextIn===st.j.ymd?' ⚠️':''):'')))
