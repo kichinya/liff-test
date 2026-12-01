@@ -1279,7 +1279,7 @@
             return;
           }
           if (!res.url){
-            calMsg('カレンダーのURLが空でした。マネージャーへご連絡ください。', true);
+            calMsg('カレンダーのURLが空でした。エリアの清掃スタッフグループで、清掃バックオフィスへご連絡ください。', true);
             return;
           }
           // 自動で開く。開かなかったときのためにリンクを残す（これが最後の砦）。
@@ -1529,7 +1529,7 @@
   function planDeclineGo(di, i, btn){
     if (planBusy) return;
     var it = PLAN_DAYS[di].items[i];
-    if (!it || !it.key){ setPlanMsg(di, 'この案件はシステム上の不備があるため、画面から辞退できません。\nこのトークにそのままご返信ください。', 'err'); return; }
+    if (!it || !it.key){ setPlanMsg(di, 'この案件はシステム上の不備があるため、画面から辞退できません。\nエリアの清掃スタッフグループで、清掃バックオフィスへご連絡ください。', 'err'); return; }
     planBusy = true;
     btn.disabled = true; btn.textContent = '送信しています…';
     setPlanMsg(di, '', '');
@@ -1572,7 +1572,7 @@
     if (next < MP_DUR_MIN) return;
     var diff = next - it.dur;
     if (diff < 0 && !it.multi){
-      setPlanMsg(di, '1名で入る日は短くできません。\n短くしたい理由がある場合は本部へご連絡ください。', 'err');
+      setPlanMsg(di, '1名で入る日は短くできません。\n短くしたい理由がある場合はエリアの清掃スタッフグループで、清掃バックオフィスへご連絡ください。', 'err');
       return;
     }
     if (diff < 0 && -diff > MP_CUT_MULTI_MAX){
@@ -1670,7 +1670,7 @@
     // システム上のキーが無い案件があると、どの行を直せばよいか特定できない
     var noKey = d.items.filter(function(it){ return !it.key; });
     if (noKey.length){
-      setPlanMsg(di, 'この日の案件にシステム上の不備があるため保存できません。\nこのトークにそのままご返信ください。', 'err');
+      setPlanMsg(di, 'この日の案件にシステム上の不備があるため保存できません。\nエリアの清掃スタッフグループで、清掃バックオフィスへご連絡ください。', 'err');
       return;
     }
     var why = planCheck(d);
@@ -1750,7 +1750,7 @@
       } else if (res && res.ok === false){
         // スタッフ未登録など。カレンダーは出すが注意表示。
         $('loading').innerHTML =
-          (res.message || 'スタッフ情報が確認できませんでした。マネージャーへご連絡ください。');
+          (res.message || 'スタッフ情報が確認できませんでした。エリアの清掃スタッフグループで、清掃バックオフィスへご連絡ください。');
         return;
       }
       if (ra && ra.ok && ra.days) ASSIGNED = ra.days;
