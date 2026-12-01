@@ -167,11 +167,23 @@
     border-radius:50%; animation:spin .8s linear infinite; margin:0 auto 12px; }
   @keyframes spin{ to{ transform:rotate(360deg); } }
   .hidden{ display:none !important; }
+  /* ★v9.92 スタッフ向けルール（正本は Googleドキュメント。GAS StaffRules.gs が読んで返す） */
+  #rl-body details{ background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
+  #rl-body summary{ padding:14px 14px; font-size:15px; font-weight:700; cursor:pointer; }
+  #rl-body .rl-in{ padding:0 14px 12px; font-size:14px; line-height:1.75; }
+  #rl-body .rl-in p{ margin:8px 0; }
+  #rl-body .rl-h{ font-weight:700; margin:14px 0 4px; color:var(--green); }
+  #rl-body .rl-red{ background:#ffebee; border:1px solid #ef9a9a; border-radius:8px; padding:8px 10px; margin:8px 0; }
+  #rl-body .rl-warn{ background:#fff8e1; border:1px solid #ffe082; border-radius:8px; padding:8px 10px; margin:8px 0; }
+  #rl-body ul{ margin:6px 0; padding-left:20px; }
+  #rl-body table{ width:100%; border-collapse:collapse; font-size:13px; margin:8px 0; }
+  #rl-body td{ border:1px solid var(--line); padding:6px 8px; vertical-align:top; }
+  #rl-body tr:first-child td{ background:#f1f8f2; font-weight:700; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div id="loading" class="center"><div class="spinner"></div><div id="loadtext">LINEと接続しています…</div><div style="font-size:11px;color:#bbb;margin-top:10px">v9.89</div></div>
+  <div id="loading" class="center"><div class="spinner"></div><div id="loadtext">LINEと接続しています…</div><div style="font-size:11px;color:#bbb;margin-top:10px">v9.92</div></div>
   <!-- ★v5.44 物件リストだけが読めなかったときの案内。画面はふさがない。 -->
   <div id="jobsbar" class="hidden" style="background:#fdecea;border:1px solid #f5c6cb;color:#8a2b2b;
     border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7;margin-bottom:12px"></div>
@@ -199,6 +211,7 @@
       <div class="mbtn" onclick="go('late')"><div class="ico">⏰</div>打刻の後入れ</div>
       <div class="mbtn" onclick="go('mykin')"><div class="ico">🕐</div>勤怠の確認</div>
       <div class="mbtn" onclick="go('help')"><div class="ico">❓</div>使い方</div>
+      <div class="mbtn" onclick="go('rules')"><div class="ico">📘</div>ルール</div><!-- ★v9.92 -->
     </div>
     <p class="hint" style="margin-top:14px">
       📅 予定の確認とカレンダーへの追加は「清掃希望を送信」→【マイ予定】へ移りました。
@@ -253,6 +266,14 @@
       </div>
     </div>
     <button class="submit" onclick="submitLate()">この内容で記録する</button>
+  </div>
+
+  <!-- ★v9.92 スタッフ向けルール（文面は Googleドキュメントの正本だけを直す。ここには書かない） -->
+  <div id="v-rules" class="hidden">
+    <button class="back" onclick="go('menu')">← 戻る</button>
+    <h1 id="rl-title">📘 ルール</h1>
+    <div id="msg-rules" class="msg"></div>
+    <div id="rl-body"></div>
   </div>
 
   <!-- ★v4.52 使い方 -->
@@ -1238,9 +1259,43 @@ function go(name){
     $('e-purpose').placeholder='例）トイレットペーパー・洗剤';
   }
   if (name==='late')     loadLate();       // ★v4.55 打刻の後入れ
+  if (name==='rules')    loadRules();      // ★v9.92 スタッフ向けルール
   if (name==='mykin')    { KIN_LOADED=true; kinTab('kintai'); MYBANK.loaded=false; loadMyKinFirst(); } // ★v9.14 勤怠の確認／★v9.36 二重に読まない
 }
 
+
+/* ★v9.92 スタッフ向けルール
+   ・正本は Googleドキュメント。GAS（StaffRules.gs ?mode=rules）が見出し2ごとに区切って返す。
+   ・html は GAS 側でエスケープ済み（太字とリンクだけ戻してある）。
+   ・1回読めたら、この画面を開いている間は読み直さない。 */
+let RULES_LOADED = false;
+async function loadRules(){
+  if (RULES_LOADED) return;
+  const body=$('rl-body');
+  setMsg2('msg-rules','','');
+  body.innerHTML='<div class="center"><div class="spinner"></div></div>';
+  let r=null;
+  try { r = await jsonp(GAS_URL+'?mode=rules'); }
+  catch(e){ body.innerHTML=''; setMsg2('msg-rules', netMsg(e,'ルール'), 'err'); return; }
+  if(!r || !r.ok){ body.innerHTML=''; setMsg2('msg-rules', (r&&r.message)||'ルールを読み込めませんでした。', 'err'); return; }
+  const blk=function(b){
+    if(b.t==='h')    return '<div class="rl-h">'+b.html+'</div>';
+    if(b.t==='red')  return '<div class="rl-red">🔴 '+b.html+'</div>';
+    if(b.t==='warn') return '<div class="rl-warn">⚠️ '+b.html+'</div>';
+    if(b.t==='ul')   return '<ul>'+(b.items||[]).map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>';
+    if(b.t==='table')return '<table>'+(b.rows||[]).map(function(row){return '<tr>'+row.map(function(c){return '<td>'+c+'</td>';}).join('')+'</tr>';}).join('')+'</table>';
+    return '<p>'+b.html+'</p>';
+  };
+  let h='';
+  if(r.intro && r.intro.length) h+='<div class="rl-in" style="padding:0 2px 6px">'+r.intro.map(blk).join('')+'</div>';
+  (r.sections||[]).forEach(function(s){
+    h+='<details><summary>'+s.title.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];})+'</summary><div class="rl-in">'+s.blocks.map(blk).join('')+'</div></details>';
+  });
+  if(r.updated) h+='<p class="hint">最終更新 '+r.updated+'</p>';
+  body.innerHTML=h;
+  if(r.title) $('rl-title').textContent='📘 '+r.title;
+  RULES_LOADED = true;
+}
 
 // JSONP GET
 /* ★★★v9.88【時間切れは1回だけ自動で入れ直す】2026-09-30 スタッフからの指摘
@@ -1261,7 +1316,7 @@ async function jsonp(url, retried){
   try {
     return await jsonpOnce(url);
   } catch (e) {
-    if (!retried && e && e.message === 'timeout' && /[?&]mode=(my_kintai|late_jobs|over_jobs|exp_jobs|mycal|props_get|settings_get|bank_get|bank_list|bank_branch|att_cancel_list)\b/.test(url)) {
+    if (!retried && e && e.message === 'timeout' && /[?&]mode=(my_kintai|late_jobs|over_jobs|exp_jobs|mycal|props_get|settings_get|bank_get|bank_list|bank_branch|att_cancel_list|rules)\b/.test(url)) {
       await new Promise(function(r){ setTimeout(r, 2000); });
       return await jsonp(url, true);
     }
@@ -3192,7 +3247,7 @@ function jobsFailed(why){
       //       my_kintai（勤怠ログ＋清掃ジョブ＋立替の走査）が飛んでいた。
       //       22名が通知直後に一斉に開くと、要らない実行が22本増える。
       if(t0==='bank'){ showView('mykin'); MYBANK.loaded=false; KIN_LOADED=false; kinTab('bank'); }
-      else if(t0 && ['expense','photo','overtime','supply','handover','quality','props','settings','help','late','mykin'].indexOf(t0)>=0) go(t0);
+      else if(t0 && ['expense','photo','overtime','supply','handover','quality','props','settings','help','late','mykin','rules'].indexOf(t0)>=0) go(t0);
       else showView('menu');
       uiShown = true;
     }
