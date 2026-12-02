@@ -390,7 +390,8 @@ const $ = function(id){ return document.getElementById(id); };
 // ★v7.42 日付の書き方を1か所に集約。予定=8/29(土) / シフト=8/29（0詰めなし）
 // ★v7.43 画面に版数を出す。LINEはキャッシュが強く「どのファイルを見ているか」が分からなくなる。
 //   ここが古いままなら、エンドポイントURLの ?v= を上げてください。
-const APP_VER = 'v8.49';   // ★v8.49 清掃予定（人ごとの列・未アサインの箱）に滞在期間を出す
+const APP_VER = 'v8.50';   // ★v8.50 1名でも入っていれば未アサイン・赤い日に出さない
+// const APP_VER = 'v8.49';   // ★v8.49 清掃予定（人ごとの列・未アサインの箱）に滞在期間を出す
 // const APP_VER = 'v8.48';   // ★v8.48 新人の一覧に「いま何番目のお願いか」を出す
 // const APP_VER = 'v8.47';   // ★v8.47 新人登録は公式LINEのボタン→入力画面→管理グループで承認。ここは一覧だけ
 // const APP_VER = 'v8.46';   // ★v8.46 新人登録は番号の発行だけ（氏名・Gmailは本人がLINEで送る）
@@ -830,7 +831,7 @@ function drawJobs(){
   if($('f-bad').checked){
     const ng = days.filter(function(d){
       return jobsOf(d).some(function(j){
-        return j.kind!=='check' && (!j.staff.length || shortOf(j)>0 || j.needChk); });
+        return j.kind!=='check' && (!j.staff.length || j.needChk); });
     });
     if(ng.length) days = ng;
   }
@@ -841,7 +842,7 @@ function drawJobs(){
   let strip = '<div class="strip">';
   days.forEach(function(d){
     const js = jobsOf(d).filter(function(j){ return j.kind!=='check'; });
-    const bad = js.filter(function(j){ return !j.staff.length || shortOf(j)>0; }).length;
+    const bad = js.filter(function(j){ return !j.staff.length; }).length;
     const wrn = js.filter(function(j){ return j.needChk; }).length;
     const wat = js.filter(function(j){ return waitCount(j)>0; }).length;   // ★v7.73 返事待ち
     const w = new Date(d+'T00:00:00').getDay();
@@ -866,7 +867,7 @@ function drawJobs(){
   const pass = function(j){ return !fp || j.pid===fp; };
 
   // ---- 未アサインの箱 ----
-  const needStaff = clean.filter(function(j){ return pass(j) && (!j.staff.length || shortOf(j)>0); });
+  const needStaff = clean.filter(function(j){ return pass(j) && !j.staff.length; });   // ★v8.50 1名でも入っていれば未アサインに出さない（代表指示 2026-12-02）
   const needChk   = clean.filter(function(j){ return pass(j) && j.needChk; });
   // ★v7.73 返事待ち。人数はそろっているので未アサインの箱には出てこない＝いちばん見落とす
   const waiting   = clean.filter(function(j){ return pass(j) && waitCount(j)>0; })
