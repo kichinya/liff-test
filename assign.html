@@ -390,7 +390,8 @@ const $ = function(id){ return document.getElementById(id); };
 // ★v7.42 日付の書き方を1か所に集約。予定=8/29(土) / シフト=8/29（0詰めなし）
 // ★v7.43 画面に版数を出す。LINEはキャッシュが強く「どのファイルを見ているか」が分からなくなる。
 //   ここが古いままなら、エンドポイントURLの ?v= を上げてください。
-const APP_VER = 'v8.50';   // ★v8.50 1名でも入っていれば未アサイン・赤い日に出さない
+const APP_VER = 'v8.51';   // ★v8.51 担当に「タイミー」を足す（チェックが要る）。外注の回の「チェック不要」の理由を直す
+// const APP_VER = 'v8.50';   // ★v8.50 1名でも入っていれば未アサイン・赤い日に出さない
 // const APP_VER = 'v8.49';   // ★v8.49 清掃予定（人ごとの列・未アサインの箱）に滞在期間を出す
 // const APP_VER = 'v8.48';   // ★v8.48 新人の一覧に「いま何番目のお願いか」を出す
 // const APP_VER = 'v8.47';   // ★v8.47 新人登録は公式LINEのボタン→入力画面→管理グループで承認。ここは一覧だけ
@@ -921,7 +922,7 @@ function drawJobs(){
   // ---- 人ごとに束ねる ----（★v7.77 並べ替えからも使うので関数に出した）
   const lanes = lanesOf(DAY);
 
-  const OUT = ['外注','オーナー'];
+  const OUT = ['外注','オーナー','タイミー'];   // ★v8.51
   const names = Object.keys(lanes).sort(function(a,b){
     const ao = OUT.indexOf(a)>=0?1:0, bo = OUT.indexOf(b)>=0?1:0;
     if(ao!==bo) return ao-bo;
@@ -1185,7 +1186,8 @@ function drawStaff(){
 //   保存の可否・整合はすべてサーバー側（AssignApply.gs）が判定します。
 //   画面は「選ばせて送るだけ」。ここで判定を二重に持つと必ずズレます。
 // ============================================================
-const OUTSIDE = ['外注','オーナー'];
+// ★v8.51 タイミー（あなたの確定 2026-12-05）… 人以外の枠。外注と違い、チェックが要る（独り立ちとは数えない）
+const OUTSIDE = ['外注','オーナー','タイミー'];
 let ED = null;      // 編集中の状態
 let DAY = '';       // ★v7.50 いま見ている日
 function pickDay(d){ DAY = d; draw(); window.scrollTo(0,0); }
@@ -1922,6 +1924,7 @@ function drawEdit(){
     const w = [];
     ED.staff.forEach(function(n){
       if(n==='外注'){ if(w.indexOf('外注')<0) w.push('外注'); return; }
+      if(n==='タイミー'){ if(w.indexOf('タイミー')<0) w.push('タイミー'); return; }   // ★v8.51
       if(n==='オーナー') return;
       const s2 = staffOf(n);
       const k = s2 ? kindAt(s2, ED.date) : undefined;
@@ -1950,6 +1953,8 @@ function drawEdit(){
     info = '<div class="box info">オーナー対応にすると、この予定は一覧から外れます。</div>';
   }else if(needChk){
     info = '<div class="box info">🟡 独り立ちのスタッフがいないため、チェックが必要です。</div>';
+  }else if(hasGai && !hasSolo){   // ★v8.51 外注の回は「独り立ちが入っています」ではない
+    info = '<div class="box ok">✅ チェックは不要です（外注）。</div>';
   }else if(nowN){
     info = '<div class="box ok">✅ チェックは不要です（独り立ちが入っています）。</div>';
   }
