@@ -183,7 +183,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div id="loading" class="center"><div class="spinner"></div><div id="loadtext">LINEと接続しています…</div><div style="font-size:11px;color:#bbb;margin-top:10px">v9.93</div></div>
+  <div id="loading" class="center"><div class="spinner"></div><div id="loadtext">LINEと接続しています…</div><div style="font-size:11px;color:#bbb;margin-top:10px">v9.94</div></div>
   <!-- ★v5.44 物件リストだけが読めなかったときの案内。画面はふさがない。 -->
   <div id="jobsbar" class="hidden" style="background:#fdecea;border:1px solid #f5c6cb;color:#8a2b2b;
     border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7;margin-bottom:12px"></div>
@@ -330,13 +330,22 @@
     <details class="faq">
       <summary>▶ 清掃を始めるとき・終わったとき</summary>
       <div class="body">
-        <p>いちばん大事な操作です。この2つで実働時間が記録され、業務委託費の元になります。</p>
+        <p>いちばん大事な操作です。<span class="k">開始</span> から <span class="k">退出する</span> までが実働時間として記録され、業務委託費の元になります。</p><!-- ★v9.94 2026-12-08 退出ボタン（GAS v21.32） -->
         <ol>
           <li>現場に着いたら、LINEの下のメニューにある <span class="k">開始</span> を押します</li>
           <!-- ★v9.91 コード（Attendancereport.gs ATT_START_CONFIRM_ONE=true／完了は1件なら自動）に合わせた -->
           <li>その日の物件が出るので、これから入る物件を選びます。<b>1件だけの日も「この現場で開始しますか？」と出る</b>ので、物件を押してください（別の現場のときは「その他の物件」から）</li>
-          <li>終わったら <span class="k">完了</span> を押します（開始中の清掃が1件だけなら、そのまま完了になります）</li>
+          <li>終わったら <span class="k">完了</span> を押し、清掃後の写真を送ります（開始中の清掃が1件だけなら、そのまま完了になります）</li>
+          <!-- ★v9.94 2026-12-08 代表の確定：退出を押すまでを勤怠に記録 -->
+          <li>写真の確認を待つあいだに、最終仕上げ・セルフチェックをします。指摘があれば直してください</li>
+          <li>問題がなければ、完了から15分たってから、完了のメッセージにある <span class="k">退出する</span> を押して退出します（トークに「退出」と送っても記録されます）</li>
         </ol>
+        <!-- ★v9.94 退出の押し忘れ -->
+        <div class="warn">
+          🚪 <b>退出するを押し忘れると、完了を押した時刻までで記録されます。</b><br>
+          押し忘れていると、このトークにお知らせが1回届きます。そこからも押せます。<br>
+          完了から2時間をすぎると押せません。そのときは清掃バックオフィスへご連絡ください。
+        </div>
         <div class="warn">
           ⚠️ <b>開始を押し忘れたまま完了はできません。</b>「完了できる清掃が見つかりませんでした」と出たら、先に開始を押してください。<br>
           すでに開始した物件でもう一度開始を押すと「すでに開始を報告済みです」と出ます。二重に記録されることはありません。
@@ -350,7 +359,7 @@
         </div>
         <div class="warn" style="background:#e8f5e9;border-color:#a5d6a7">
           🔁 <b>1日で終わらなかったとき</b><br>
-          完了のメッセージにある <span class="k">続きがあります</span> を押してください。
+          完了のメッセージにある <span class="k">続きがあります</span> を押してください（<span class="k">退出する</span> は押さなくて大丈夫です）。
           次に <span class="k">開始</span> を押したとき、この清掃が候補に出ます。<br>
           押さなければ、その日で完了として扱います。
         </div>
