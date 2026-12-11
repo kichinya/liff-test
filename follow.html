@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
+<!-- ★v1.11 2026-12-11 ［部署を変える］清掃BO・運営BO・事務BOへ回す（菊地 2026-12-11 15:58）。「振り分け待ち」の印（公式へのメンション・キーワードに当たらない件。事務BOが部署を決める）
+     GAS v21.46（act=dept）と揃えて出す -->
 <!-- ★v1.10 2026-12-11 BOが使いやすいように見た目と並びを直す（代表 2026-12-11「BOの立場で考えて改修」）
      ・カードの左の色で状態が分かる／「あなたの番」「オーナー」の印／何分前に届いたか
      ・本文は3行まで（押すと全部）／最後の返事を1行で出す（開かなくても判断できる）
@@ -60,6 +62,8 @@
   .tags{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
   .yours{background:#06c755;color:#fff;padding:1px 8px;border-radius:999px;font-size:12px}
   .own{background:#fff4d6;color:#7a5200;padding:1px 8px;border-radius:999px;font-size:12px}
+  .triage{background:#fde2e2;color:#9b1c1c;padding:1px 8px;border-radius:999px;font-size:12px}   /* ★v1.11 */
+  .dsel{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}   /* ★v1.11 */
   .ago{font-size:12px;color:#888;white-space:nowrap}
   .sub2{font-size:12px;color:#777;margin-top:4px}
   .clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -161,6 +165,7 @@ function draw(){
     tg0.appendChild(el('span','st s-'+i.st,lab(i.st)));
     if(i.open&&i.mine) tg0.appendChild(el('span','yours','あなたの番'));
     if(i.from==='オーナー様') tg0.appendChild(el('span','own','オーナー'));
+    if(i.open&&/振り分け待ち/.test(i.label||'')) tg0.appendChild(el('span','triage','振り分け待ち'));   // ★v1.11
     r1.appendChild(tg0); r1.appendChild(el('span','ago',ago(parseAt(i.at))));
     c.appendChild(r1);
     c.appendChild(el('div','sub2',i.grp+' ・ '+i.from+' ・ '+i.at+' ・ '+i.id));
@@ -192,6 +197,7 @@ function draw(){
       bs.appendChild(btn(i.asked?'解決済み':'対応済み','main',function(){ act(i,'done'); }));   // ★v1.04
       if(i.st!=='回答待ち') bs.appendChild(btn(lab('回答待ち'),'',function(){ act(i,'wait'); }));
       bs.appendChild(btn('メモ','',function(){ memoEdit(c,i); }));
+      bs.appendChild(btn('部署を変える','',function(){ deptEdit(c,i); }));   // ★v1.11
     } else {
       bs.appendChild(btn('戻す','',function(){ act(i,'reopen'); }));
     }
@@ -231,6 +237,12 @@ function cacheShow(){
   }catch(e){}
 }
 function btn(t,cls,fn){ const b=el('button',cls,t); b.onclick=fn; return b; }
+function deptEdit(card,i){   // ★v1.11 清掃BO・運営BO・事務BOへ回す
+  if(card.querySelector('.dsel')) return;
+  const box=el('div','dsel'); box.appendChild(el('span','who','どこへ回しますか：'));
+  ['清掃BO','運営BO','事務BO'].forEach(function(d){ box.appendChild(btn(d,'',function(){ act(i,'dept',d); })); });
+  card.appendChild(box);
+}
 function memoEdit(card,i){
   if(card.querySelector('textarea')) return;
   const ta=el('textarea'); ta.value=i.memo||''; ta.placeholder='例：小島：近藤さんへ確認済み、返事待ち';
@@ -240,12 +252,13 @@ function memoEdit(card,i){
 // ★v1.02 押したらすぐ画面を変え、送信は裏で1件ずつ。失敗した件だけ元に戻す
 function act(i,a,memo){ actMany([i],a,memo); }
 function actMany(list,a,memo){   // ★v1.07 1件でも複数でも1回で送る
-  const befores=list.map(function(i){ return {open:i.open, st:i.st, memo:i.memo, doneBy:i.doneBy}; });
+  const befores=list.map(function(i){ return {open:i.open, st:i.st, memo:i.memo, doneBy:i.doneBy, who:i.who, label:i.label}; });
   list.forEach(function(i){
     if(a==='done'){ i.open=false; i.st='対応済み'; i.doneBy='送信中…'; }
     else if(a==='wait'){ i.st='回答待ち'; }
     else if(a==='reopen'){ i.open=true; i.st='未対応'; }
     else if(a==='memo'){ i.memo=memo||''; }
+    else if(a==='dept'){ i.who=memo+'（送信中）'; i.label='部署変更：'+memo; i.st='未対応'; }   // ★v1.11 memo の枠に部署名を入れて送る
     i.pending=(i.pending||0)+1;
   });
   QUEUE.push({items:list,a:a,memo:memo,befores:befores});
@@ -271,7 +284,7 @@ async function run(){
     const ids=q.items.map(function(i){ return i.id; });
     let res=null, msg='';
     try{
-      const r=await jsonp(GAS_URL+'?mode=lf_act&ids='+encodeURIComponent(ids.join(','))+'&act='+q.a+'&it='+encodeURIComponent(TOKEN)+(q.a==='memo'?'&memo='+encodeURIComponent(q.memo||''):''));
+      const r=await jsonp(GAS_URL+'?mode=lf_act&ids='+encodeURIComponent(ids.join(','))+'&act='+q.a+'&it='+encodeURIComponent(TOKEN)+(q.a==='memo'?'&memo='+encodeURIComponent(q.memo||''):'')+(q.a==='dept'?'&to='+encodeURIComponent(q.memo||''):''));   // ★v1.11
       if(relogin(r)) return;   // ★v1.06
       res=r; msg=(r.msg||'').replace(/「(回答あり|回答待ち)」/g,function(m,x){ return '「'+lab(x)+'」'; });   // ★v1.01
     }catch(e){ msg=ids.join('・')+'：通信できませんでした。届いているかもしれないので「最新にする」で確かめてください。'; }
