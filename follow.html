@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LINE対応</title>
+<!-- ★v1.00 2026-12-11 新規（LineFollowLiff.gs v21.39）
+     BOグループのノートのリンクから開く。開いた人の部門の件だけを出す（部門は管理マスタの○）。
+     本人確認は LINE の IDトークンを GAS が LINE に問い合わせて行う。この画面では判定しない。
+     ボタンは［対応済み］［回答待ち］［メモ］と、済みの件の［戻す］だけ。 -->
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  body{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;margin:0;background:#f6f7f9;color:#222}
+  .wrap{max-width:560px;margin:0 auto;padding:14px 12px 40px}
+  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  h1{font-size:18px;margin:0}
+  .sub{font-size:12px;color:#777}
+  .tabs{display:flex;gap:6px;margin:8px 0 12px;flex-wrap:wrap}
+  .tab{font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid #ccd;background:#fff;color:#333}
+  .tab.on{background:#222;color:#fff;border-color:#222}
+  .card{background:#fff;border:1px solid #e2e4e8;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#777}
+  .st{padding:1px 8px;border-radius:999px;font-size:12px;white-space:nowrap}
+  .s-未対応{background:#fdecea;color:#a12622}.s-相談中{background:#fff4d6;color:#7a5200}
+  .s-回答あり{background:#e6f0fb;color:#0c447c}.s-回答待ち{background:#eeeafc;color:#3c3489}.s-対応済み{background:#eceff1;color:#555}
+  .body{margin:6px 0 4px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .who{font-size:12px;color:#666;margin-bottom:6px}
+  .memo{font-size:12px;background:#f3f4f6;border-radius:8px;padding:6px 8px;margin-bottom:8px;white-space:pre-wrap}
+  .btns{display:flex;gap:6px;flex-wrap:wrap}
+  .btns button{font-size:13px;padding:7px 12px;border-radius:8px;border:1px solid #ccd;background:#fff;color:#222}
+  .btns button.main{background:#06c755;border-color:#06c755;color:#fff}
+  textarea{width:100%;box-sizing:border-box;font-size:14px;padding:8px;border:1px solid #ccd;border-radius:8px;margin:6px 0;min-height:70px}
+  .box{padding:10px 12px;border-radius:8px;font-size:14px;margin-bottom:10px;white-space:pre-wrap}
+  .ng{background:#fdecea;color:#a12622}.ok{background:#e8f6ee;color:#14633a}
+  .empty{text-align:center;color:#888;font-size:14px;padding:30px 0}
+  .reload{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #ccd;background:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div><h1>LINE対応</h1><div class="sub" id="who">読み込み中…</div></div><button class="reload" onclick="load()">最新にする</button></div>
+  <div id="msg"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+</div>
+<script>
+const LIFF_ID = '2010751229-WAxX1MGK';   // LIFFアプリ「BO対応一覧」（清掃挙手チャネル。2026-12-11 追加）
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbx_ubqKRZeQfNL7qIiElNzE0iTjvq7487Hzx3xor8P4M-u55hF7-EL0n8G-5nYofc_sXg/exec';
+let TOKEN = '', ITEMS = [], TAB = 'open', BUSY = false;
+function $(id){ return document.getElementById(id); }
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+function show(text, ok){ $('msg').innerHTML=''; if(!text) return; $('msg').appendChild(el('div','box '+(ok?'ok':'ng'),text)); }
+function jsonp(url){
+  return new Promise(function(resolve, reject){
+    const cb='_cb'+Date.now()+Math.floor(Math.random()*1000);
+    const s=document.createElement('script');
+    const timer=setTimeout(function(){ cleanup(); reject(new Error('timeout')); },30000);
+    function cleanup(){ clearTimeout(timer); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } s.remove(); }
+    window[cb]=function(d){ cleanup(); resolve(d); };
+    s.onerror=function(){ cleanup(); reject(new Error('network')); };
+    s.src=url+'&callback='+cb;
+    document.body.appendChild(s);
+  });
+}
+function tabsDraw(){
+  const n={open:ITEMS.filter(i=>i.open).length, mine:ITEMS.filter(i=>i.open&&i.mine).length, done:ITEMS.filter(i=>!i.open).length};
+  const t=$('tabs'); t.innerHTML='';
+  [['open','まだ'],['mine','自分が担当'],['done','済み（7日）']].forEach(function(a){
+    const b=el('button','tab'+(TAB===a[0]?' on':''),a[1]+'（'+n[a[0]]+'）');
+    b.onclick=function(){ TAB=a[0]; draw(); };
+    t.appendChild(b);
+  });
+}
+function draw(){
+  tabsDraw();
+  const L=$('list'); L.innerHTML='';
+  let xs=ITEMS.filter(function(i){ return TAB==='done' ? !i.open : (TAB==='mine' ? i.open&&i.mine : i.open); });
+  if(TAB==='done') xs=xs.slice().reverse();
+  if(!xs.length){ L.appendChild(el('div','empty', TAB==='done'?'直近7日の済みはありません':'まだの件はありません')); return; }
+  xs.forEach(function(i){
+    const c=el('div','card');
+    const m=el('div','meta'); m.appendChild(el('span',null,i.id+' ・ '+i.grp+' ・ '+i.at)); m.appendChild(el('span','st s-'+i.st,i.st)); c.appendChild(m);
+    c.appendChild(el('div','body',i.from+'：'+i.body));
+    c.appendChild(el('div','who', i.open ? '担当：'+i.who+' ／ 次：'+i.next : '済み：'+i.doneBy));
+    if(i.memo) c.appendChild(el('div','memo','メモ：'+i.memo));
+    const bs=el('div','btns');
+    if(i.open){
+      bs.appendChild(btn('対応済み','main',function(){ act(i,'done'); }));
+      if(i.st!=='回答待ち') bs.appendChild(btn('回答待ち','',function(){ act(i,'wait'); }));
+      bs.appendChild(btn('メモ','',function(){ memoEdit(c,i); }));
+    } else {
+      bs.appendChild(btn('戻す','',function(){ act(i,'reopen'); }));
+    }
+    c.appendChild(bs);
+    L.appendChild(c);
+  });
+}
+function btn(t,cls,fn){ const b=el('button',cls,t); b.onclick=fn; return b; }
+function memoEdit(card,i){
+  if(card.querySelector('textarea')) return;
+  const ta=el('textarea'); ta.value=i.memo||''; ta.placeholder='例：小島：近藤さんへ確認済み、返事待ち';
+  const save=btn('メモを保存','main',function(){ act(i,'memo',ta.value); });
+  card.appendChild(ta); card.appendChild(save); ta.focus();
+}
+async function act(i,a,memo){
+  if(BUSY) return; BUSY=true; show('送信中…',true);
+  try{
+    const r=await jsonp(GAS_URL+'?mode=lf_act&id='+encodeURIComponent(i.id)+'&act='+a+'&it='+encodeURIComponent(TOKEN)+(a==='memo'?'&memo='+encodeURIComponent(memo||''):''));
+    show(r.msg||'', !!r.ok);
+    if(r.ok) await load(true);
+  }catch(e){ show('通信できませんでした。届いているかもしれないので「最新にする」で確かめてください。',false); }
+  BUSY=false;
+}
+async function load(keepMsg){
+  if(!keepMsg) show('');
+  try{
+    const r=await jsonp(GAS_URL+'?mode=lf_list&it='+encodeURIComponent(TOKEN));
+    if(!r.ok){ $('who').textContent=''; show(r.msg||'開けませんでした。',false); ITEMS=[]; draw(); return; }
+    $('who').textContent=r.me+'（'+r.depts.join('・')+'）';
+    ITEMS=r.items||[]; draw();
+  }catch(e){ show('通信できませんでした。「最新にする」を押してください。',false); }
+}
+(async function(){
+  try{
+    await liff.init({ liffId: LIFF_ID });
+    if(!liff.isLoggedIn()){ liff.login(); return; }
+    TOKEN=liff.getIDToken()||'';
+    if(!TOKEN){ show('LINEで開き直してください（本人確認ができませんでした）。',false); return; }
+    await load();
+  }catch(e){ show('LINEで開き直してください。',false); }
+})();
+</script>
+</body>
+</html>
