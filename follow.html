@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
+<!-- ★v1.16 2026-12-11 ［不在］BOの稼働不可（終日・午前・午後・時間／毎週の曜日）を入れて、今日から14日分を互いに見る（菊地 18:52）。GAS v21.52（LineFollowAbsence.gs）と揃えて出す -->
 <!-- ★v1.15 2026-12-11 誰から誰宛てかを1行目に大きく出す（「井上 → 近藤」「Cc 小島」）。やり取り・チャンネルの1通ずつにも宛先（菊地 18:16）。GAS v21.50 と揃えて出す -->
 <!-- ★v1.14 2026-12-11 ［チャンネル］物件・グループごとに発言を全部ならべ、リプライと件のつながりでスレッドにする（菊地 16:54）。
      言葉で探す（見えるグループ全部）／自分だけのピン留め。返事はLINEから。GAS v21.48（LineFollowChannel.gs）と揃えて出す -->
@@ -96,13 +97,18 @@
   .day{text-align:center;font-size:12px;color:#888;margin:10px 0 6px}
   .ft{font-size:14px;font-weight:600;margin:6px 0 0;color:#222}   /* ★v1.15 誰から誰宛て */
   .ft .cc{font-weight:400;color:#777;font-size:12px;margin-left:6px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}   /* ★v1.16 */
+  .seg button{font-size:14px;padding:7px 12px;border-radius:8px;border:1px solid #ccd;background:#fff;color:#222}
+  .seg button.on{background:#222;color:#fff;border-color:#222}
+  .fm input,.fm select{font-size:15px;padding:7px;border:1px solid #ccd;border-radius:8px;background:#fff}
+  .ab{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:4px 0}
   .reload{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #ccd;background:#fff}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top"><div><h1>LINE対応</h1><div class="sub" id="who">読み込み中…</div></div><button class="reload" onclick="load()">最新にする</button></div>
-  <div class="modes" id="modes"><button id="m-todo" class="on">やること</button><button id="m-ch">チャンネル</button></div>
+  <div class="modes" id="modes"><button id="m-todo" class="on">やること</button><button id="m-ch">チャンネル</button><button id="m-abs">不在</button></div>
   <div id="msg"></div>
   <div id="todo">
   <div class="tabs" id="tabs"></div>
@@ -110,6 +116,7 @@
   <div id="list"></div>
   </div>
   <div id="chv" style="display:none"></div>
+  <div id="absv" style="display:none"></div>
   <div class="bar" id="bar" style="display:none"><span id="selN">0件を選択中</span><button id="bulk">まとめて対応済み</button></div>
 </div>
 <script>
@@ -248,9 +255,64 @@ function draw(){
 let MODE='todo', CHS=null, CH='', CHD=null, CHOPEN={}, CHEXP={}, FQ='', FIND=null, FOCUS='';
 function redraw(){ draw(); if(MODE==='ch') chDraw(); }
 function setMode(m){
-  MODE=m; $('m-todo').className=m==='todo'?'on':''; $('m-ch').className=m==='ch'?'on':'';
-  $('todo').style.display=m==='todo'?'':'none'; $('chv').style.display=m==='ch'?'':'none';
+  MODE=m; $('m-todo').className=m==='todo'?'on':''; $('m-ch').className=m==='ch'?'on':''; $('m-abs').className=m==='abs'?'on':'';   // ★v1.16
+  $('todo').style.display=m==='todo'?'':'none'; $('chv').style.display=m==='ch'?'':'none'; $('absv').style.display=m==='abs'?'':'none';
   if(m==='ch'){ chDraw(); if(!CHS) chList(); }
+  if(m==='abs'){ absDraw(); absLoad(); }
+}
+// ============ ★v1.16 不在 ============
+let ABS=null, AF={type:'day',part:'終日',date:'',dow:'',from:'09:00',to:'12:00',open:false}, ABUSY=false;
+const DOWS=['日','月','火','水','木','金','土'];
+function todayYmd(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+async function absLoad(){
+  try{ const r=await jsonp(GAS_URL+'?mode=lf_abs&it='+encodeURIComponent(TOKEN)); if(relogin(r)) return;
+    if(!r.ok){ show(r.msg||'読めませんでした。',false); return; } ABS=r; absDraw();
+  }catch(e){ show('通信できませんでした。もう一度押してください。',false); }
+}
+async function absAct(q){
+  if(ABUSY) return; ABUSY=true; show('送信中…',true);
+  try{ const r=await jsonp(GAS_URL+'?mode=lf_absact&it='+encodeURIComponent(TOKEN)+'&'+Object.keys(q).map(function(k){ return k+'='+encodeURIComponent(q[k]); }).join('&'));
+    if(relogin(r)) return; show(r.msg||'',!!r.ok); if(r.ok){ AF.open=false; await absLoad(); }
+  }catch(e){ show('通信できませんでした。届いているかもしれないので、開き直して確かめてください。',false); }
+  ABUSY=false;
+}
+function absDraw(){
+  const V=$('absv'); V.innerHTML='';
+  if(!AF.date) AF.date=todayYmd();
+  if(!AF.dow) AF.dow=DOWS[new Date().getDay()];
+  const add=el('div','card');
+  if(!AF.open){ add.appendChild(btn('＋ 不在を登録','main',function(){ AF.open=true; absDraw(); })); add.querySelector('button').className='reload'; }
+  else{
+    const fm=el('div','fm');
+    const s1=el('div','seg'); [['day','日付で'],['week','毎週']].forEach(function(a){ s1.appendChild(btn(a[1],AF.type===a[0]?'on':'',function(){ AF.type=a[0]; absDraw(); })); }); fm.appendChild(s1);
+    if(AF.type==='day'){ const d=document.createElement('input'); d.type='date'; d.value=AF.date; d.min=todayYmd(); d.onchange=function(){ AF.date=d.value; }; fm.appendChild(d); }
+    else{ const s=el('div','seg'); DOWS.forEach(function(w){ s.appendChild(btn(w,AF.dow===w?'on':'',function(){ AF.dow=w; absDraw(); })); }); fm.appendChild(s); }
+    const s2=el('div','seg'); ['終日','午前','午後','時間'].forEach(function(x){ s2.appendChild(btn(x,AF.part===x?'on':'',function(){ AF.part=x; absDraw(); })); }); fm.appendChild(s2);
+    if(AF.part==='時間'){ const w=el('div','seg'); const f=document.createElement('input'); f.type='time'; f.value=AF.from; f.onchange=function(){ AF.from=f.value; };
+      const t=document.createElement('input'); t.type='time'; t.value=AF.to; t.onchange=function(){ AF.to=t.value; }; w.appendChild(f); w.appendChild(el('span','who','〜')); w.appendChild(t); fm.appendChild(w); }
+    const bs=el('div','btns'); bs.style.marginTop='8px';
+    bs.appendChild(btn('登録する','main',function(){ absAct({act:'add',type:AF.type,date:AF.type==='day'?AF.date:todayYmd(),dow:AF.dow,part:AF.part,from:AF.from,to:AF.to}); }));
+    bs.appendChild(btn('やめる','',function(){ AF.open=false; absDraw(); }));
+    fm.appendChild(bs); add.appendChild(fm);
+  }
+  V.appendChild(add);
+  if(!ABS){ V.appendChild(el('div','empty','読み込み中…')); return; }
+  const today=ABS.days[0];
+  V.appendChild(el('div','sec','今日（'+today.label+'）いない人'));
+  const tc=el('div','card'); if(!today.list.length) tc.appendChild(el('div','who','今日の不在はありません')); else today.list.forEach(function(x){ tc.appendChild(absRow(x,today.d)); }); V.appendChild(tc);
+  const rest=ABS.days.slice(1).filter(function(d){ return d.list.length; });
+  V.appendChild(el('div','sec','これからの不在（14日分）'));
+  if(!rest.length) V.appendChild(el('div','empty','ありません'));
+  rest.forEach(function(d){ const c=el('div','card'); c.appendChild(el('div','ft',d.label)); d.list.forEach(function(x){ c.appendChild(absRow(x,d.d)); }); V.appendChild(c); });
+  V.appendChild(el('div','sec','自分の登録'));
+  const mc=el('div','card'); if(!ABS.mine.length) mc.appendChild(el('div','who','まだありません'));
+  ABS.mine.forEach(function(x){ const r=el('div','ab'); r.appendChild(el('span','',x.txt)); r.appendChild(btn('取り消す','reload',function(){ absAct({act:'cancel',id:x.id}); })); mc.appendChild(r); });
+  V.appendChild(mc);
+}
+function absRow(x,ymd){
+  const r=el('div','ab'); r.appendChild(el('span','',x.name+'：'+x.txt+(x.weekly?'（毎週）':'')));
+  if(x.mine&&x.weekly) r.appendChild(btn('この日は出られる','reload',function(){ absAct({act:'skip',id:x.id,date:ymd}); }));
+  return r;
 }
 async function chList(){
   try{ const r=await jsonp(GAS_URL+'?mode=lf_ch&it='+encodeURIComponent(TOKEN)); if(relogin(r)) return;
@@ -507,6 +569,7 @@ async function load(keepMsg){
     $('bulk').onclick=bulkDone;
     $('m-todo').onclick=function(){ setMode('todo'); };   // ★v1.14
     $('m-ch').onclick=function(){ setMode('ch'); };
+    $('m-abs').onclick=function(){ setMode('abs'); };   // ★v1.16
     $('q').oninput=function(){ Q=$('q').value.trim(); draw(); };   // ★v1.10
     $('grp').onchange=function(){ GRP=$('grp').value; draw(); };
     document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&Date.now()-LAST_LOAD>60000&&!RUNNING&&!QUEUE.length) load(true); });
