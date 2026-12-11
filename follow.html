@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
+<!-- ★v1.14 2026-12-11 ［チャンネル］物件・グループごとに発言を全部ならべ、リプライと件のつながりでスレッドにする（菊地 16:54）。
+     言葉で探す（見えるグループ全部）／自分だけのピン留め。返事はLINEから。GAS v21.48（LineFollowChannel.gs）と揃えて出す -->
 <!-- ★v1.13 2026-12-11 「近藤さん待ち」タブと［近藤さん待ち］ボタン。返事待ちは近藤さん以外の相手を待つ件（菊地 16:39）。GAS v21.47 と揃えて出す -->
 <!-- ★v1.12 2026-12-11 「返事待ち」タブを足す。まだ・自分が担当から返事待ちの件を外す（菊地 2026-12-11 16:37「回答待ちのタブもないとわからなくなる」）
      タブの判定は inTab() 1か所だけ（件数・一覧・グループの選択肢・最初のタブが同じ判定を使う） -->
@@ -75,16 +77,36 @@
   .filters input,.filters select{font-size:14px;padding:8px;border:1px solid #ccd;border-radius:8px;background:#fff;min-width:0}
   .filters input{flex:1 1 55%}
   .filters select{flex:0 1 45%;max-width:45%}
+  .modes{display:flex;gap:0;margin:0 0 8px;border:1px solid #ccd;border-radius:10px;overflow:hidden}   /* ★v1.14 */
+  .modes button{flex:1;font-size:14px;padding:8px 0;border:0;background:#fff;color:#333}
+  .modes button.on{background:#222;color:#fff}
+  .ch{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #e2e4e8;border-radius:10px;padding:10px 12px;margin-bottom:6px}
+  .ch .nm{font-size:14px;font-weight:600}.ch .sm{font-size:12px;color:#888}
+  .cnt{background:#e24b4a;color:#fff;border-radius:999px;font-size:12px;padding:1px 8px;margin-left:6px}
+  .sec{font-size:12px;color:#777;margin:12px 0 6px}
+  .chead{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:#f6f7f9;padding:6px 0;z-index:2}
+  .chead b{font-size:15px}
+  .th{background:#fff;border:1px solid #e2e4e8;border-radius:10px;padding:8px 10px;margin-bottom:8px}
+  .th.hit{outline:2px solid #ef9f27}
+  .mh{display:flex;justify-content:space-between;font-size:12px;color:#777}
+  .mt{font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word;margin:3px 0}
+  .rp{border-left:3px solid #dfe3e8;padding-left:8px;margin:6px 0 0}
+  .pin{font-size:12px;background:none;border:0;color:#0c63c7;padding:0 0 0 8px}
+  .day{text-align:center;font-size:12px;color:#888;margin:10px 0 6px}
   .reload{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #ccd;background:#fff}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top"><div><h1>LINE対応</h1><div class="sub" id="who">読み込み中…</div></div><button class="reload" onclick="load()">最新にする</button></div>
+  <div class="modes" id="modes"><button id="m-todo" class="on">やること</button><button id="m-ch">チャンネル</button></div>
   <div id="msg"></div>
+  <div id="todo">
   <div class="tabs" id="tabs"></div>
   <div class="filters"><input id="q" type="search" placeholder="言葉で探す（名前・物件・本文）"><select id="grp"><option value="">すべてのグループ</option></select></div>
   <div id="list"></div>
+  </div>
+  <div id="chv" style="display:none"></div>
   <div class="bar" id="bar" style="display:none"><span id="selN">0件を選択中</span><button id="bulk">まとめて対応済み</button></div>
 </div>
 <script>
@@ -218,6 +240,133 @@ function draw(){
     L.appendChild(c);
   });
 }
+// ============ ★v1.14 チャンネル ============
+let MODE='todo', CHS=null, CH='', CHD=null, CHOPEN={}, CHEXP={}, FQ='', FIND=null, FOCUS='';
+function redraw(){ draw(); if(MODE==='ch') chDraw(); }
+function setMode(m){
+  MODE=m; $('m-todo').className=m==='todo'?'on':''; $('m-ch').className=m==='ch'?'on':'';
+  $('todo').style.display=m==='todo'?'':'none'; $('chv').style.display=m==='ch'?'':'none';
+  if(m==='ch'){ chDraw(); if(!CHS) chList(); }
+}
+async function chList(){
+  try{ const r=await jsonp(GAS_URL+'?mode=lf_ch&it='+encodeURIComponent(TOKEN)); if(relogin(r)) return;
+    if(!r.ok){ show(r.msg||'読めませんでした。',false); return; } CHS=r; chDraw();
+  }catch(e){ show('通信できませんでした。もう一度押してください。',false); }
+}
+async function chMsgs(gid,focus,keep){
+  if(!keep){ CH=gid; CHD=null; FOCUS=focus||''; chDraw(); }
+  try{ const r=await jsonp(GAS_URL+'?mode=lf_msgs&gid='+encodeURIComponent(gid)+'&it='+encodeURIComponent(TOKEN)); if(relogin(r)) return;
+    if(!r.ok){ show(r.msg||'読めませんでした。',false); return; }
+    if(CH!==gid) return; CHD=r;
+    if(FOCUS) CHOPEN[FOCUS]=true;
+    const y=window.scrollY; chDraw();
+    if(keep) window.scrollTo(0,y);
+    else if(FOCUS){ const t=document.getElementById('t-'+FOCUS); if(t) t.scrollIntoView({block:'center'}); }
+    else window.scrollTo(0,document.body.scrollHeight);
+  }catch(e){ show('通信できませんでした。もう一度開いてください。',false); }
+}
+async function chFind(q){
+  FQ=q; if(!q){ FIND=null; chDraw(); return; }
+  try{ const r=await jsonp(GAS_URL+'?mode=lf_find&q='+encodeURIComponent(q)+'&it='+encodeURIComponent(TOKEN)); if(relogin(r)) return;
+    if(FQ!==q) return; FIND=r.ok?r.hits:[]; chDraw();
+  }catch(e){ show('通信できませんでした。',false); }
+}
+async function chPin(mid,on,info){
+  if(CHD){ CHD.pins=(CHD.pins||[]).filter(function(x){ return x!==mid; }); if(on) CHD.pins.unshift(mid); }
+  if(CHS){ CHS.pins=(CHS.pins||[]).filter(function(x){ return x.mid!==mid; }); if(on&&info) CHS.pins.unshift(info); }
+  const y=window.scrollY; chDraw(); window.scrollTo(0,y);
+  try{ const r=await jsonp(GAS_URL+'?mode=lf_pin&mid='+encodeURIComponent(mid)+'&on='+(on?1:0)+'&it='+encodeURIComponent(TOKEN)); if(relogin(r)) return;
+    if(!r.ok){ show(r.msg||'ピンを保存できませんでした。',false); CHS=null; chList(); } else if(CHD) CHD.pins=r.pins;
+  }catch(e){ show('ピンを保存できませんでした。通信を確かめてください。',false); }
+}
+let FT=null;
+function chDraw(){
+  const V=$('chv'); V.innerHTML='';
+  if(CH){
+    const h=el('div','chead'); h.appendChild(btn('← 戻る','reload',function(){ CH=''; CHD=null; chDraw(); window.scrollTo(0,0); if(CHS) chList(); }));
+    h.appendChild(el('b','',CHD?CHD.name:'読み込み中…')); V.appendChild(h);
+    if(!CHD) return;
+    const IT=CHD.items||{}, pins=CHD.pins||[];
+    // スレッドにまとめる
+    const order=[], T={};
+    (CHD.msgs||[]).forEach(function(m){ if(!T[m.r]){ T[m.r]={root:null,rep:[]}; order.push(m.r); } if(m.m===m.r) T[m.r].root=m; else T[m.r].rep.push(m); });
+    if(!order.length){ V.appendChild(el('div','empty','12/9 以降の発言はありません')); return; }
+    const pinned=order.filter(function(r){ return pins.indexOf(r)>=0; });
+    if(pinned.length){   // ピンは1行の見出しだけ。押すとそのスレッドへ
+      V.appendChild(el('div','sec','📌 ピン留め（自分だけ）'));
+      pinned.forEach(function(r){ const m=T[r].root||T[r].rep[0]; const c=el('div','th'); c.appendChild(mhead(m.who,m.at)); c.appendChild(el('div','mt clamp',m.t));
+        c.onclick=function(){ CHOPEN[r]=true; FOCUS=r; chDraw(); const t=document.getElementById('t-'+r); if(t) t.scrollIntoView({block:'center'}); }; V.appendChild(c); });
+      V.appendChild(el('div','sec','すべての発言'));
+    }
+    let lastDay='';
+    order.forEach(function(r){
+      const head=T[r].root||T[r].rep[0], d=String(head.at).slice(0,5);
+      if(d!==lastDay){ V.appendChild(el('div','day',d)); lastDay=d; }
+      V.appendChild(thCard(T[r],r,IT,pins));
+    });
+    return;
+  }
+  const f=el('div','filters'); const inp=document.createElement('input'); inp.type='search'; inp.placeholder='全チャンネルから言葉で探す'; inp.value=FQ;
+  inp.oninput=function(){ clearTimeout(FT); const v=inp.value.trim(); FT=setTimeout(function(){ chFind(v); },400); };
+  f.appendChild(inp); V.appendChild(f);
+  if(FQ&&FIND){
+    V.appendChild(el('div','sec','「'+FQ+'」の結果（'+FIND.length+'件・新しい順）'));
+    if(!FIND.length) V.appendChild(el('div','empty','見つかりませんでした'));
+    FIND.forEach(function(x){ const c=el('div','th'); c.appendChild(mhead(x.grp+' ・ '+x.who,x.at)); c.appendChild(el('div','mt',x.t)); c.onclick=function(){ chMsgs(x.gid,x.r); }; V.appendChild(c); });
+    setTimeout(function(){ const i2=V.querySelector('input'); if(i2&&document.activeElement!==i2){ i2.focus(); i2.setSelectionRange(i2.value.length,i2.value.length); } },0);
+    return;
+  }
+  if(!CHS){ V.appendChild(el('div','empty','読み込み中…')); return; }
+  if((CHS.pins||[]).length){
+    V.appendChild(el('div','sec','📌 ピン留め（自分だけ）'));
+    CHS.pins.forEach(function(x){ const c=el('div','th'); c.appendChild(mhead(x.grp+' ・ '+x.who,x.at)); c.appendChild(el('div','mt clamp',x.t)); c.onclick=function(){ chMsgs(x.gid,x.mid); }; V.appendChild(c); });
+  }
+  V.appendChild(el('div','sec','チャンネル（新しい発言順）'));
+  (CHS.chs||[]).forEach(function(x){
+    const c=el('div','ch'), l=el('div'); const nm=el('div','nm',x.name); if(x.open) nm.appendChild(el('span','cnt','まだ'+x.open)); l.appendChild(nm);
+    l.appendChild(el('div','sm',(x.last?ago(x.last)+' ・ ':'')+x.n+'件')); c.appendChild(l); c.appendChild(el('span','sm','›'));
+    c.onclick=function(){ chMsgs(x.gid); }; V.appendChild(c);
+  });
+}
+function mhead(left,right){ const h=el('div','mh'); h.appendChild(el('span','',left)); h.appendChild(el('span','',right)); return h; }
+function itemBox(c,i){   // 件の状態とボタン（やること一覧と同じ act を使う）
+  const tg=el('div','tags'); tg.appendChild(el('span','st s-'+i.st,(i.st==='回答待ち'&&i.kondo)?'近藤さん待ち':lab(i.st)));
+  if(i.open&&i.mine) tg.appendChild(el('span','yours','あなたの番'));
+  tg.appendChild(el('span','ago',i.id+(i.open?' ・ 担当：'+i.who:'')));
+  c.appendChild(tg);
+  if(i.pending) c.appendChild(el('div','who','送信中…'));
+  if(!i.can) return;
+  const bs=el('div','btns'); bs.style.marginTop='6px';
+  if(i.open){
+    bs.appendChild(btn(i.asked?'解決済み':'対応済み','main',function(){ act(i,'done'); }));
+    const w=i.st==='回答待ち';
+    if(!(w&&i.kondo)) bs.appendChild(btn('近藤さん待ち','',function(){ act(i,'kondo'); }));
+    if(!(w&&!i.kondo)) bs.appendChild(btn('返事待ち','',function(){ act(i,'wait'); }));
+    bs.appendChild(btn('部署を変える','',function(){ deptEdit(c,i); }));
+  } else if(i.st==='対応済み') bs.appendChild(btn('戻す','',function(){ act(i,'reopen'); }));
+  c.appendChild(bs);
+}
+function thCard(t,r,IT,pins){
+  const c=el('div','th'+(r===FOCUS?' hit':'')); c.id='t-'+r;
+  const m=t.root||t.rep[0], on=pins.indexOf(r)>=0;
+  const h=mhead(m.who,m.at); const pb=el('button','pin',on?'📌 外す':'📌');
+  pb.onclick=function(ev){ ev.stopPropagation(); chPin(r,!on,{mid:r,gid:CH,grp:CHD.name,at:m.at,who:m.who,t:String(m.t).slice(0,120)}); };
+  h.lastChild.appendChild(pb); c.appendChild(h);
+  const tx=el('div','mt'+(CHEXP[r]?'':' clamp'),m.t); tx.onclick=function(){ CHEXP[r]=!CHEXP[r]; const y=window.scrollY; chDraw(); window.scrollTo(0,y); }; c.appendChild(tx);
+  if(t.root&&IT[r]) itemBox(c,IT[r]);
+  const reps=t.root?t.rep:t.rep.slice(1);
+  if(reps.length){
+    if(!CHOPEN[r]){ const z=reps[reps.length-1]; const lt=el('div','last','返信'+reps.length+'件 ・ 最後：'+z.who+'（'+z.at+'）'+String(z.t).replace(/\s+/g,' ').slice(0,50));
+      lt.onclick=function(){ CHOPEN[r]=true; const y=window.scrollY; chDraw(); window.scrollTo(0,y); }; c.appendChild(lt); }
+    else {
+      const box=el('div','rp');
+      reps.forEach(function(x){ const d=el('div','msg'); d.appendChild(el('div','h',x.at+' '+x.who)); d.appendChild(el('div','t',x.t)); if(IT[x.m]) itemBox(d,IT[x.m]); box.appendChild(d); });
+      c.appendChild(box);
+      c.appendChild(btn('▲ 返信を閉じる','tog',function(){ CHOPEN[r]=false; const y=window.scrollY; chDraw(); window.scrollTo(0,y); }));
+    }
+  }
+  return c;
+}
 function relaunch(){   // ★v1.08 LIFF の入口から開き直す（新しい本人確認をもらう）。5分に1回まで
   try{
     const last=Number(localStorage.getItem('lf_rl')||0);
@@ -276,7 +425,7 @@ function actMany(list,a,memo){   // ★v1.07 1件でも複数でも1回で送る
     i.pending=(i.pending||0)+1;
   });
   QUEUE.push({items:list,a:a,memo:memo,befores:befores});
-  draw(); status();
+  redraw(); status();
   run();
 }
 function barDraw(){   // ★v1.07
@@ -305,11 +454,12 @@ async function run(){
     const okId={}; ((res&&res.results)||[]).forEach(function(x){ if(x.ok) okId[x.id]=true; });   // ★v1.07 件ごとの結果
     let anyNg=false;
     q.items.forEach(function(i,k){ i.pending--; if(!okId[i.id]){ Object.assign(i,q.befores[k]); anyNg=true; } });
-    if(anyNg){ FAILS.push(msg||ids.join('・')+'：送れませんでした'); draw(); }
+    if(anyNg){ FAILS.push(msg||ids.join('・')+'：送れませんでした'); redraw(); }
   }
   RUNNING=false;
   const fails=FAILS.slice();
   await load(true);
+  if(MODE==='ch'&&CH) await chMsgs(CH,'',true);   // ★v1.14 チャンネルも最新に
   FAILS=[]; if(fails.length) show(fails.join('\n'),false); else show('送信しました',true);
 }
 async function threadsAll(){   // ★v1.05 画面に出ている件のやり取りを1回で読む
@@ -346,6 +496,8 @@ async function load(keepMsg){
     if(dec.exp && dec.exp*1000 < Date.now()+60*1000){ if(relaunch()) return; }   // ★v1.08 期限が切れていれば先に開き直す
     if(UID) cacheShow();
     $('bulk').onclick=bulkDone;
+    $('m-todo').onclick=function(){ setMode('todo'); };   // ★v1.14
+    $('m-ch').onclick=function(){ setMode('ch'); };
     $('q').oninput=function(){ Q=$('q').value.trim(); draw(); };   // ★v1.10
     $('grp').onchange=function(){ GRP=$('grp').value; draw(); };
     document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&Date.now()-LAST_LOAD>60000&&!RUNNING&&!QUEUE.length) load(true); });
