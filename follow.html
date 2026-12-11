@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
+<!-- ★v1.13 2026-12-11 「近藤さん待ち」タブと［近藤さん待ち］ボタン。返事待ちは近藤さん以外の相手を待つ件（菊地 16:39）。GAS v21.47 と揃えて出す -->
+<!-- ★v1.12 2026-12-11 「返事待ち」タブを足す。まだ・自分が担当から返事待ちの件を外す（菊地 2026-12-11 16:37「回答待ちのタブもないとわからなくなる」）
+     タブの判定は inTab() 1か所だけ（件数・一覧・グループの選択肢・最初のタブが同じ判定を使う） -->
 <!-- ★v1.11 2026-12-11 ［部署を変える］清掃BO・運営BO・事務BOへ回す（菊地 2026-12-11 15:58）。「振り分け待ち」の印（公式へのメンション・キーワードに当たらない件。事務BOが部署を決める）
      GAS v21.46（act=dept）と揃えて出す -->
 <!-- ★v1.10 2026-12-11 BOが使いやすいように見た目と並びを直す（代表 2026-12-11「BOの立場で考えて改修」）
@@ -93,7 +96,7 @@ let THREAD = {}, THR_STATE = '', OPEN = {}, SELMODE = false, SEL = {}, UID = '',
 const CACHE_KEY = 'lf_cache_v1';
 let CACHE_NOTE = false;   // 前回の表示を出している間 true
    // ★v1.05 やり取り（id → 通の配列）・読み込みの状態（''／'loading'／'ng'）・開いている件
-const LABEL = { '回答あり': '返事が来た（確認して済みに）', '回答待ち': '返事待ち（近藤さんなど）' };   // ★v1.01 表示だけ
+const LABEL = { '回答あり': '返事が来た（確認して済みに）', '回答待ち': '返事待ち' };   // ★v1.13 近藤さんは別のタブ   // ★v1.01 表示だけ
 function lab(st){ return LABEL[st] || st; }
 function $(id){ return document.getElementById(id); }
 function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
@@ -110,10 +113,18 @@ function jsonp(url){
     document.body.appendChild(s);
   });
 }
+function inTab(i,tab){   // ★v1.12 タブの判定はここだけ
+  const w=i.st==='回答待ち';
+  if(tab==='done') return !i.open;
+  if(tab==='kondo') return i.open&&w&&!!i.kondo;   // ★v1.13
+  if(tab==='wait') return i.open&&w&&!i.kondo;
+  if(tab==='mine') return i.open&&i.mine&&!w;
+  return i.open&&!w;
+}
 function tabsDraw(){
-  const n={open:ITEMS.filter(i=>i.open).length, mine:ITEMS.filter(i=>i.open&&i.mine).length, done:ITEMS.filter(i=>!i.open).length};
+  const n={}; ['open','mine','kondo','wait','done'].forEach(function(k){ n[k]=ITEMS.filter(function(i){ return inTab(i,k); }).length; });   // ★v1.12
   const t=$('tabs'); t.innerHTML='';
-  [['open','まだ'],['mine','自分が担当'],['done','済み（7日）']].forEach(function(a){
+  [['open','まだ'],['mine','自分が担当'],['kondo','近藤さん待ち'],['wait','返事待ち'],['done','済み（7日）']].forEach(function(a){
     const b=el('button','tab'+(TAB===a[0]?' on':''),a[1]+'（'+n[a[0]]+'）');
     b.onclick=function(){ TAB=a[0]; TAB_TOUCHED=true; SEL={}; draw(); };
     t.appendChild(b);
@@ -135,14 +146,14 @@ function ago(ms){   // ★v1.10
   if(m<1) return 'たった今'; if(m<60) return m+'分前'; const h=Math.floor(m/60); if(h<24) return h+'時間前'; return Math.floor(h/24)+'日前';
 }
 function shown(i){   // ★v1.10 タブ・グループ・言葉で絞る
-  if(TAB==='done' ? i.open : (TAB==='mine' ? !(i.open&&i.mine) : !i.open)) return false;
+  if(!inTab(i,TAB)) return false;   // ★v1.12
   if(GRP && i.grp!==GRP) return false;
   if(Q){ const t=(i.id+' '+i.grp+' '+i.from+' '+i.body+' '+(i.memo||'')+' '+i.who).toLowerCase(); if(t.indexOf(Q.toLowerCase())<0) return false; }
   return true;
 }
 function grpDraw(){   // ★v1.10 グループの選択肢（いまのタブにある件から）
   const sel=$('grp'), keep=GRP, gs={};
-  ITEMS.forEach(function(i){ if(TAB==='done' ? !i.open : i.open) gs[i.grp]=(gs[i.grp]||0)+1; });
+  ITEMS.forEach(function(i){ if(inTab(i,TAB)) gs[i.grp]=(gs[i.grp]||0)+1; });   // ★v1.12
   sel.innerHTML=''; const o0=document.createElement('option'); o0.value=''; o0.textContent='すべてのグループ'; sel.appendChild(o0);
   Object.keys(gs).sort().forEach(function(g){ const o=document.createElement('option'); o.value=g; o.textContent=g+'（'+gs[g]+'）'; sel.appendChild(o); });
   if(keep&&!gs[keep]) GRP=''; sel.value=GRP;
@@ -153,7 +164,7 @@ function draw(){
   let xs=ITEMS.filter(shown);
   if(TAB==='done') xs=xs.slice().reverse();
   else xs=xs.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0) || parseAt(a.at)-parseAt(b.at); });   // ★v1.10 自分の番を上、古い順
-  if(!xs.length){ L.appendChild(el('div','empty', (Q||GRP)?'当てはまる件はありません':(TAB==='done'?'直近7日の済みはありません':'まだの件はありません'))); return; }
+  if(!xs.length){ L.appendChild(el('div','empty', (Q||GRP)?'当てはまる件はありません':(TAB==='done'?'直近7日の済みはありません':(TAB==='wait'?'返事待ちの件はありません':(TAB==='kondo'?'近藤さん待ちの件はありません':'まだの件はありません'))))); return; }
   xs.forEach(function(i){
     const c=el('div','card b-'+i.st);
     const r1=el('div','row1'), tg0=el('div','tags');
@@ -162,7 +173,7 @@ function draw(){
       cb.onchange=function(){ if(cb.checked) SEL[i.id]=true; else delete SEL[i.id]; barDraw(); };
       tg0.appendChild(cb);
     }
-    tg0.appendChild(el('span','st s-'+i.st,lab(i.st)));
+    tg0.appendChild(el('span','st s-'+i.st,(i.st==='回答待ち'&&i.kondo)?'近藤さん待ち':lab(i.st)));   // ★v1.13
     if(i.open&&i.mine) tg0.appendChild(el('span','yours','あなたの番'));
     if(i.from==='オーナー様') tg0.appendChild(el('span','own','オーナー'));
     if(i.open&&/振り分け待ち/.test(i.label||'')) tg0.appendChild(el('span','triage','振り分け待ち'));   // ★v1.11
@@ -195,7 +206,9 @@ function draw(){
     const bs=el('div','btns');
     if(i.open){
       bs.appendChild(btn(i.asked?'解決済み':'対応済み','main',function(){ act(i,'done'); }));   // ★v1.04
-      if(i.st!=='回答待ち') bs.appendChild(btn(lab('回答待ち'),'',function(){ act(i,'wait'); }));
+      const w=i.st==='回答待ち';   // ★v1.13
+      if(!(w&&i.kondo)) bs.appendChild(btn('近藤さん待ち','',function(){ act(i,'kondo'); }));
+      if(!(w&&!i.kondo)) bs.appendChild(btn('返事待ち','',function(){ act(i,'wait'); }));
       bs.appendChild(btn('メモ','',function(){ memoEdit(c,i); }));
       bs.appendChild(btn('部署を変える','',function(){ deptEdit(c,i); }));   // ★v1.11
     } else {
@@ -252,10 +265,11 @@ function memoEdit(card,i){
 // ★v1.02 押したらすぐ画面を変え、送信は裏で1件ずつ。失敗した件だけ元に戻す
 function act(i,a,memo){ actMany([i],a,memo); }
 function actMany(list,a,memo){   // ★v1.07 1件でも複数でも1回で送る
-  const befores=list.map(function(i){ return {open:i.open, st:i.st, memo:i.memo, doneBy:i.doneBy, who:i.who, label:i.label}; });
+  const befores=list.map(function(i){ return {open:i.open, st:i.st, memo:i.memo, doneBy:i.doneBy, who:i.who, label:i.label, kondo:i.kondo}; });
   list.forEach(function(i){
     if(a==='done'){ i.open=false; i.st='対応済み'; i.doneBy='送信中…'; }
-    else if(a==='wait'){ i.st='回答待ち'; }
+    else if(a==='wait'){ i.st='回答待ち'; i.kondo=false; }
+    else if(a==='kondo'){ i.st='回答待ち'; i.kondo=true; }   // ★v1.13
     else if(a==='reopen'){ i.open=true; i.st='未対応'; }
     else if(a==='memo'){ i.memo=memo||''; }
     else if(a==='dept'){ i.who=memo+'（送信中）'; i.label='部署変更：'+memo; i.st='未対応'; }   // ★v1.11 memo の枠に部署名を入れて送る
@@ -315,7 +329,7 @@ async function load(keepMsg){
 
     $('who').textContent=r.me+'（'+r.depts.join('・')+'）';
     ITEMS=r.items||[]; THREAD={}; LAST_LOAD=Date.now();
-    if(!TAB_TOUCHED&&ITEMS.some(function(i){ return i.open&&i.mine; })) TAB='mine';   // ★v1.10 自分の番があれば最初はそこ
+    if(!TAB_TOUCHED&&ITEMS.some(function(i){ return inTab(i,'mine'); })) TAB='mine';   // ★v1.12   // ★v1.10 自分の番があれば最初はそこ
     draw();   // ★v1.05 最新にしたらやり取りも読み直す
     cacheSave(r); if(CACHE_NOTE){ CACHE_NOTE=false; show(''); }   // ★v1.07
     threadsAll();
