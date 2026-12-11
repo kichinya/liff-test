@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
-<!-- ★v1.08 2026-12-11 本人確認の期限切れ：ページの読み直しでは古い確認のまま（v1.06 が効かなかった）→ LIFF の入口（liff.line.me）から開き直して新しい確認をもらう。
+<!-- ★v1.10 2026-12-11 BOが使いやすいように見た目と並びを直す（代表 2026-12-11「BOの立場で考えて改修」）
+     ・カードの左の色で状態が分かる／「あなたの番」「オーナー」の印／何分前に届いたか
+     ・本文は3行まで（押すと全部）／最後の返事を1行で出す（開かなくても判断できる）
+     ・グループで絞る・言葉で探す／自分の番の件を上に／自分の番があれば最初は「自分が担当」を開く
+     ・画面に戻ってきたら（1分以上たっていれば）自動で最新にする
+     ★v1.08 2026-12-11 本人確認の期限切れ：ページの読み直しでは古い確認のまま（v1.06 が効かなかった）→ LIFF の入口（liff.line.me）から開き直して新しい確認をもらう。
      開く前にも期限を見て、切れていれば先に開き直す。開き直しは5分に1回まで（くり返さない）
      ★v1.07 2026-12-11 ①開いた瞬間に前回の一覧を出す（端末に覚える。本人のLINEと同じときだけ）。裏で最新に入れ替える
      ②［まとめて選ぶ］でチェックした件を［まとめて対応済み］1回で送る（lf_act の ids）
@@ -49,6 +54,20 @@
   .ck{width:22px;height:22px;margin:0 8px 0 0;vertical-align:middle}
   .bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #e2e4e8;padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between}
   .bar button{font-size:15px;padding:10px 14px;border-radius:10px;border:0;background:#06c755;color:#fff}
+  .card{border-left:5px solid #ccd}
+  .b-未対応{border-left-color:#e24b4a}.b-相談中{border-left-color:#ef9f27}.b-回答あり{border-left-color:#378add}.b-回答待ち{border-left-color:#7f77dd}.b-対応済み{border-left-color:#b4b2a9}
+  .row1{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .tags{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+  .yours{background:#06c755;color:#fff;padding:1px 8px;border-radius:999px;font-size:12px}
+  .own{background:#fff4d6;color:#7a5200;padding:1px 8px;border-radius:999px;font-size:12px}
+  .ago{font-size:12px;color:#888;white-space:nowrap}
+  .sub2{font-size:12px;color:#777;margin-top:4px}
+  .clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .last{font-size:12px;color:#333;background:#eef6ff;border-radius:8px;padding:6px 8px;margin:4px 0 2px}
+  .filters{display:flex;gap:6px;margin:0 0 10px}
+  .filters input,.filters select{font-size:14px;padding:8px;border:1px solid #ccd;border-radius:8px;background:#fff;min-width:0}
+  .filters input{flex:1 1 55%}
+  .filters select{flex:0 1 45%;max-width:45%}
   .reload{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #ccd;background:#fff}
 </style>
 </head>
@@ -57,6 +76,7 @@
   <div class="top"><div><h1>LINE対応</h1><div class="sub" id="who">読み込み中…</div></div><button class="reload" onclick="load()">最新にする</button></div>
   <div id="msg"></div>
   <div class="tabs" id="tabs"></div>
+  <div class="filters"><input id="q" type="search" placeholder="言葉で探す（名前・物件・本文）"><select id="grp"><option value="">すべてのグループ</option></select></div>
   <div id="list"></div>
   <div class="bar" id="bar" style="display:none"><span id="selN">0件を選択中</span><button id="bulk">まとめて対応済み</button></div>
 </div>
@@ -64,7 +84,8 @@
 const LIFF_ID = '2010751229-WAxX1MGK';   // LIFFアプリ「BO対応一覧」（清掃挙手チャネル。2026-12-11 追加）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbx_ubqKRZeQfNL7qIiElNzE0iTjvq7487Hzx3xor8P4M-u55hF7-EL0n8G-5nYofc_sXg/exec';
 let TOKEN = '', ITEMS = [], TAB = 'open', QUEUE = [], RUNNING = false, FAILS = [];   // ★v1.02
-let THREAD = {}, THR_STATE = '', OPEN = {}, SELMODE = false, SEL = {}, UID = '';   // ★v1.07 まとめて選ぶ・本人
+let THREAD = {}, THR_STATE = '', OPEN = {}, SELMODE = false, SEL = {}, UID = '', EXP = {}, Q = '', GRP = '', TAB_TOUCHED = false, LAST_LOAD = 0;   // ★v1.10 EXP=本文を全部 Q=探す言葉 GRP=グループ
+   // ★v1.07 まとめて選ぶ・本人
 const CACHE_KEY = 'lf_cache_v1';
 let CACHE_NOTE = false;   // 前回の表示を出している間 true
    // ★v1.05 やり取り（id → 通の配列）・読み込みの状態（''／'loading'／'ng'）・開いている件
@@ -90,7 +111,7 @@ function tabsDraw(){
   const t=$('tabs'); t.innerHTML='';
   [['open','まだ'],['mine','自分が担当'],['done','済み（7日）']].forEach(function(a){
     const b=el('button','tab'+(TAB===a[0]?' on':''),a[1]+'（'+n[a[0]]+'）');
-    b.onclick=function(){ TAB=a[0]; SEL={}; draw(); };
+    b.onclick=function(){ TAB=a[0]; TAB_TOUCHED=true; SEL={}; draw(); };
     t.appendChild(b);
   });
   if(TAB!=='done'){   // ★v1.07
@@ -99,33 +120,68 @@ function tabsDraw(){
     t.appendChild(s2);
   }
 }
+function parseAt(t){   // ★v1.10 "MM/dd HH:mm" → 時刻（未来になれば去年）
+  const m=String(t||'').match(/^(\d{2})\/(\d{2}) (\d{2}):(\d{2})$/); if(!m) return 0;
+  const now=new Date(); let d=new Date(now.getFullYear(),+m[1]-1,+m[2],+m[3],+m[4]);
+  if(d.getTime()>now.getTime()+60000) d=new Date(now.getFullYear()-1,+m[1]-1,+m[2],+m[3],+m[4]);
+  return d.getTime();
+}
+function ago(ms){   // ★v1.10
+  if(!ms) return ''; const m=Math.floor((Date.now()-ms)/60000);
+  if(m<1) return 'たった今'; if(m<60) return m+'分前'; const h=Math.floor(m/60); if(h<24) return h+'時間前'; return Math.floor(h/24)+'日前';
+}
+function shown(i){   // ★v1.10 タブ・グループ・言葉で絞る
+  if(TAB==='done' ? i.open : (TAB==='mine' ? !(i.open&&i.mine) : !i.open)) return false;
+  if(GRP && i.grp!==GRP) return false;
+  if(Q){ const t=(i.id+' '+i.grp+' '+i.from+' '+i.body+' '+(i.memo||'')+' '+i.who).toLowerCase(); if(t.indexOf(Q.toLowerCase())<0) return false; }
+  return true;
+}
+function grpDraw(){   // ★v1.10 グループの選択肢（いまのタブにある件から）
+  const sel=$('grp'), keep=GRP, gs={};
+  ITEMS.forEach(function(i){ if(TAB==='done' ? !i.open : i.open) gs[i.grp]=(gs[i.grp]||0)+1; });
+  sel.innerHTML=''; const o0=document.createElement('option'); o0.value=''; o0.textContent='すべてのグループ'; sel.appendChild(o0);
+  Object.keys(gs).sort().forEach(function(g){ const o=document.createElement('option'); o.value=g; o.textContent=g+'（'+gs[g]+'）'; sel.appendChild(o); });
+  if(keep&&!gs[keep]) GRP=''; sel.value=GRP;
+}
 function draw(){
-  tabsDraw(); barDraw();   // ★v1.07
+  tabsDraw(); barDraw(); grpDraw();   // ★v1.07 ★v1.10
   const L=$('list'); L.innerHTML='';
-  let xs=ITEMS.filter(function(i){ return TAB==='done' ? !i.open : (TAB==='mine' ? i.open&&i.mine : i.open); });
+  let xs=ITEMS.filter(shown);
   if(TAB==='done') xs=xs.slice().reverse();
-  if(!xs.length){ L.appendChild(el('div','empty', TAB==='done'?'直近7日の済みはありません':'まだの件はありません')); return; }
+  else xs=xs.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0) || parseAt(a.at)-parseAt(b.at); });   // ★v1.10 自分の番を上、古い順
+  if(!xs.length){ L.appendChild(el('div','empty', (Q||GRP)?'当てはまる件はありません':(TAB==='done'?'直近7日の済みはありません':'まだの件はありません'))); return; }
   xs.forEach(function(i){
-    const c=el('div','card');
-    const m=el('div','meta');
-    const lab0=el('span',null,i.id+' ・ '+i.grp+' ・ '+i.at);
+    const c=el('div','card b-'+i.st);
+    const r1=el('div','row1'), tg0=el('div','tags');
     if(SELMODE&&i.open&&TAB!=='done'){   // ★v1.07 チェック
       const cb=document.createElement('input'); cb.type='checkbox'; cb.className='ck'; cb.checked=!!SEL[i.id];
       cb.onchange=function(){ if(cb.checked) SEL[i.id]=true; else delete SEL[i.id]; barDraw(); };
-      lab0.prepend(cb);
+      tg0.appendChild(cb);
     }
-    m.appendChild(lab0); m.appendChild(el('span','st s-'+i.st,lab(i.st))); c.appendChild(m);
-    c.appendChild(el('div','body',i.from+'：'+i.body));
+    tg0.appendChild(el('span','st s-'+i.st,lab(i.st)));
+    if(i.open&&i.mine) tg0.appendChild(el('span','yours','あなたの番'));
+    if(i.from==='オーナー様') tg0.appendChild(el('span','own','オーナー'));
+    r1.appendChild(tg0); r1.appendChild(el('span','ago',ago(parseAt(i.at))));
+    c.appendChild(r1);
+    c.appendChild(el('div','sub2',i.grp+' ・ '+i.from+' ・ '+i.at+' ・ '+i.id));
+    const b=el('div','body'+(EXP[i.id]?'':' clamp'),i.body);
+    b.onclick=function(){ EXP[i.id]=!EXP[i.id]; draw(); };
+    c.appendChild(b);
     c.appendChild(el('div','who', i.open ? '担当：'+i.who+' ／ 次：'+i.next : '済み：'+i.doneBy));
     if(i.memo) c.appendChild(el('div','memo','メモ：'+i.memo));
     if(i.pending) c.appendChild(el('div','who','送信中…'));   // ★v1.02
     if(i.nmsg>1){   // ★v1.03 やり取りを開く
+      const T=THREAD[i.id];
+      if(T&&T.length>1&&!OPEN[i.id]){   // ★v1.10 最後の返事を1行で
+        const z=T[T.length-1], lt=el('div','last','最後：'+z.who+'（'+z.at+'）'+String(z.text).replace(/\s+/g,' ').slice(0,60));
+        lt.onclick=function(){ OPEN[i.id]=true; draw(); };
+        c.appendChild(lt);
+      }
       const tg=el('button','tog',(OPEN[i.id]?'▲ やり取りを閉じる':'▼ やり取りを見る（返事 '+(i.nmsg-1)+'件）'));
       tg.onclick=function(){ OPEN[i.id]=!OPEN[i.id]; draw(); if(OPEN[i.id]&&!THREAD[i.id]&&THR_STATE!=='loading') threadsAll(); };   // ★v1.05
       c.appendChild(tg);
       if(OPEN[i.id]){
         const box=el('div','thr');
-        const T=THREAD[i.id];
         if(!T) box.appendChild(el('div','who', THR_STATE==='ng' ? 'やり取りを読めませんでした。閉じて開き直すと読み直します' : '読み込み中…'));
         else T.forEach(function(m){ const d=el('div','msg'); d.appendChild(el('div','h',m.at+' '+m.who)); d.appendChild(el('div','t',m.text)); box.appendChild(d); });
         c.appendChild(box);
@@ -245,7 +301,9 @@ async function load(keepMsg){
     if(!r.ok){ if(relogin(r)) return; $('who').textContent=''; show(r.msg||'開けませんでした。',false); ITEMS=[]; draw(); return; }   // ★v1.06
 
     $('who').textContent=r.me+'（'+r.depts.join('・')+'）';
-    ITEMS=r.items||[]; THREAD={}; draw();   // ★v1.05 最新にしたらやり取りも読み直す
+    ITEMS=r.items||[]; THREAD={}; LAST_LOAD=Date.now();
+    if(!TAB_TOUCHED&&ITEMS.some(function(i){ return i.open&&i.mine; })) TAB='mine';   // ★v1.10 自分の番があれば最初はそこ
+    draw();   // ★v1.05 最新にしたらやり取りも読み直す
     cacheSave(r); if(CACHE_NOTE){ CACHE_NOTE=false; show(''); }   // ★v1.07
     threadsAll();
   }catch(e){ show('通信できませんでした。「最新にする」を押してください。',false); }
@@ -261,6 +319,9 @@ async function load(keepMsg){
     if(dec.exp && dec.exp*1000 < Date.now()+60*1000){ if(relaunch()) return; }   // ★v1.08 期限が切れていれば先に開き直す
     if(UID) cacheShow();
     $('bulk').onclick=bulkDone;
+    $('q').oninput=function(){ Q=$('q').value.trim(); draw(); };   // ★v1.10
+    $('grp').onchange=function(){ GRP=$('grp').value; draw(); };
+    document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&Date.now()-LAST_LOAD>60000&&!RUNNING&&!QUEUE.length) load(true); });
     await load(true);
   }catch(e){ show('LINEで開き直してください。',false); }
 })();
