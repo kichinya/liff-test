@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
-<!-- ★v1.05 2026-12-11 やり取りは一覧を読んだ直後に全件まとめて裏で読む（lf_threads）。開いたときにはもう出ている
+<!-- ★v1.06 2026-12-11 本人確認の期限切れ（relogin）は、画面を1回だけ自動で開き直す。2回目は案内を出す
+     ★v1.05 2026-12-11 やり取りは一覧を読んだ直後に全件まとめて裏で読む（lf_threads）。開いたときにはもう出ている
      ★v1.04 2026-12-11 ボタン名：自分がメンションした件は［解決済み］、メンションを受けた件は［対応済み］（どちらも状態は「対応済み」）
      ★v1.03 2026-12-11 ［やり取りを見る］で、その件のリプライのやり取りをスレッドの形で開く（開いたときだけ読む）
      ★v1.02 2026-12-11 押したらすぐ画面に反映し、送信は裏で順番に行う（［対応済み］を続けて押せる）。送れなかった件だけ元に戻して知らせる。一覧の読み直しは送り終えてから1回
@@ -119,6 +120,11 @@ function draw(){
     L.appendChild(c);
   });
 }
+function relogin(r){   // ★v1.06 期限切れなら1回だけ開き直す
+  if(!r||!r.relogin) return false;
+  try{ if(!sessionStorage.getItem('lf_rl')){ sessionStorage.setItem('lf_rl','1'); location.reload(); return true; } }catch(e){}
+  return false;
+}
 function btn(t,cls,fn){ const b=el('button',cls,t); b.onclick=fn; return b; }
 function memoEdit(card,i){
   if(card.querySelector('textarea')) return;
@@ -151,6 +157,7 @@ async function run(){
     let ok=false, msg='';
     try{
       const r=await jsonp(GAS_URL+'?mode=lf_act&id='+encodeURIComponent(q.i.id)+'&act='+q.a+'&it='+encodeURIComponent(TOKEN)+(q.a==='memo'?'&memo='+encodeURIComponent(q.memo||''):''));
+      if(relogin(r)) return;   // ★v1.06
       ok=!!r.ok; msg=(r.msg||'').replace(/「(回答あり|回答待ち)」/g,function(m,x){ return '「'+lab(x)+'」'; });   // ★v1.01
     }catch(e){ msg=q.i.id+'：通信できませんでした。届いているかもしれないので「最新にする」で確かめてください。'; }
     q.i.pending--;
@@ -174,7 +181,8 @@ async function load(keepMsg){
   if(!keepMsg) show('');
   try{
     const r=await jsonp(GAS_URL+'?mode=lf_list&it='+encodeURIComponent(TOKEN));
-    if(!r.ok){ $('who').textContent=''; show(r.msg||'開けませんでした。',false); ITEMS=[]; draw(); return; }
+    if(!r.ok){ if(relogin(r)) return; $('who').textContent=''; show(r.msg||'開けませんでした。',false); ITEMS=[]; draw(); return; }   // ★v1.06
+    try{ sessionStorage.removeItem('lf_rl'); }catch(e){}
     $('who').textContent=r.me+'（'+r.depts.join('・')+'）';
     ITEMS=r.items||[]; THREAD={}; draw();   // ★v1.05 最新にしたらやり取りも読み直す
     threadsAll();
