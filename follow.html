@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
-<!-- ★v1.06 2026-12-11 本人確認の期限切れ（relogin）は、画面を1回だけ自動で開き直す。2回目は案内を出す
+<!-- ★v1.07 2026-12-11 ①開いた瞬間に前回の一覧を出す（端末に覚える。本人のLINEと同じときだけ）。裏で最新に入れ替える
+     ②［まとめて選ぶ］でチェックした件を［まとめて対応済み］1回で送る（lf_act の ids）
+     ★v1.06 2026-12-11 本人確認の期限切れ（relogin）は、画面を1回だけ自動で開き直す。2回目は案内を出す
      ★v1.05 2026-12-11 やり取りは一覧を読んだ直後に全件まとめて裏で読む（lf_threads）。開いたときにはもう出ている
      ★v1.04 2026-12-11 ボタン名：自分がメンションした件は［解決済み］、メンションを受けた件は［対応済み］（どちらも状態は「対応済み」）
      ★v1.03 2026-12-11 ［やり取りを見る］で、その件のリプライのやり取りをスレッドの形で開く（開いたときだけ読む）
@@ -42,6 +44,9 @@
   .thr{margin:8px 0 6px;border-left:3px solid #dfe3e8;padding-left:10px}
   .msg{margin:6px 0}.msg .h{font-size:11px;color:#888}.msg .t{font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;background:#f6f7f9;border-radius:8px;padding:6px 8px;margin-top:2px}
   .tog{font-size:12px;color:#0c63c7;background:none;border:0;padding:4px 0;margin:2px 0 4px}
+  .ck{width:22px;height:22px;margin:0 8px 0 0;vertical-align:middle}
+  .bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #e2e4e8;padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .bar button{font-size:15px;padding:10px 14px;border-radius:10px;border:0;background:#06c755;color:#fff}
   .reload{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #ccd;background:#fff}
 </style>
 </head>
@@ -51,12 +56,16 @@
   <div id="msg"></div>
   <div class="tabs" id="tabs"></div>
   <div id="list"></div>
+  <div class="bar" id="bar" style="display:none"><span id="selN">0件を選択中</span><button id="bulk">まとめて対応済み</button></div>
 </div>
 <script>
 const LIFF_ID = '2010751229-WAxX1MGK';   // LIFFアプリ「BO対応一覧」（清掃挙手チャネル。2026-12-11 追加）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbx_ubqKRZeQfNL7qIiElNzE0iTjvq7487Hzx3xor8P4M-u55hF7-EL0n8G-5nYofc_sXg/exec';
 let TOKEN = '', ITEMS = [], TAB = 'open', QUEUE = [], RUNNING = false, FAILS = [];   // ★v1.02
-let THREAD = {}, THR_STATE = '', OPEN = {};   // ★v1.05 やり取り（id → 通の配列）・読み込みの状態（''／'loading'／'ng'）・開いている件
+let THREAD = {}, THR_STATE = '', OPEN = {}, SELMODE = false, SEL = {}, UID = '';   // ★v1.07 まとめて選ぶ・本人
+const CACHE_KEY = 'lf_cache_v1';
+let CACHE_NOTE = false;   // 前回の表示を出している間 true
+   // ★v1.05 やり取り（id → 通の配列）・読み込みの状態（''／'loading'／'ng'）・開いている件
 const LABEL = { '回答あり': '返事が来た（確認して済みに）', '回答待ち': '返事待ち（近藤さんなど）' };   // ★v1.01 表示だけ
 function lab(st){ return LABEL[st] || st; }
 function $(id){ return document.getElementById(id); }
@@ -79,19 +88,31 @@ function tabsDraw(){
   const t=$('tabs'); t.innerHTML='';
   [['open','まだ'],['mine','自分が担当'],['done','済み（7日）']].forEach(function(a){
     const b=el('button','tab'+(TAB===a[0]?' on':''),a[1]+'（'+n[a[0]]+'）');
-    b.onclick=function(){ TAB=a[0]; draw(); };
+    b.onclick=function(){ TAB=a[0]; SEL={}; draw(); };
     t.appendChild(b);
   });
+  if(TAB!=='done'){   // ★v1.07
+    const s2=el('button','tab'+(SELMODE?' on':''),SELMODE?'選ぶのをやめる':'まとめて選ぶ');
+    s2.onclick=function(){ SELMODE=!SELMODE; SEL={}; draw(); };
+    t.appendChild(s2);
+  }
 }
 function draw(){
-  tabsDraw();
+  tabsDraw(); barDraw();   // ★v1.07
   const L=$('list'); L.innerHTML='';
   let xs=ITEMS.filter(function(i){ return TAB==='done' ? !i.open : (TAB==='mine' ? i.open&&i.mine : i.open); });
   if(TAB==='done') xs=xs.slice().reverse();
   if(!xs.length){ L.appendChild(el('div','empty', TAB==='done'?'直近7日の済みはありません':'まだの件はありません')); return; }
   xs.forEach(function(i){
     const c=el('div','card');
-    const m=el('div','meta'); m.appendChild(el('span',null,i.id+' ・ '+i.grp+' ・ '+i.at)); m.appendChild(el('span','st s-'+i.st,lab(i.st))); c.appendChild(m);
+    const m=el('div','meta');
+    const lab0=el('span',null,i.id+' ・ '+i.grp+' ・ '+i.at);
+    if(SELMODE&&i.open&&TAB!=='done'){   // ★v1.07 チェック
+      const cb=document.createElement('input'); cb.type='checkbox'; cb.className='ck'; cb.checked=!!SEL[i.id];
+      cb.onchange=function(){ if(cb.checked) SEL[i.id]=true; else delete SEL[i.id]; barDraw(); };
+      lab0.prepend(cb);
+    }
+    m.appendChild(lab0); m.appendChild(el('span','st s-'+i.st,lab(i.st))); c.appendChild(m);
     c.appendChild(el('div','body',i.from+'：'+i.body));
     c.appendChild(el('div','who', i.open ? '担当：'+i.who+' ／ 次：'+i.next : '済み：'+i.doneBy));
     if(i.memo) c.appendChild(el('div','memo','メモ：'+i.memo));
@@ -125,6 +146,23 @@ function relogin(r){   // ★v1.06 期限切れなら1回だけ開き直す
   try{ if(!sessionStorage.getItem('lf_rl')){ sessionStorage.setItem('lf_rl','1'); location.reload(); return true; } }catch(e){}
   return false;
 }
+function bulkDone(){   // ★v1.07
+  const list=ITEMS.filter(function(i){ return SEL[i.id]&&i.open; });
+  if(!list.length) return;
+  for(let k=0;k<list.length;k+=30) actMany(list.slice(k,k+30),'done');
+  SEL={}; SELMODE=false; draw();
+}
+function cacheSave(r){ try{ localStorage.setItem(CACHE_KEY, JSON.stringify({uid:UID, me:r.me, depts:r.depts, items:r.items, at:Date.now()})); }catch(e){} }   // ★v1.07
+function cacheShow(){
+  try{
+    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+    if(!c||c.uid!==UID||!c.items) return;
+    $('who').textContent=c.me+'（'+c.depts.join('・')+'）';
+    ITEMS=c.items; draw();
+    CACHE_NOTE=true;
+    const d=new Date(c.at); show('前回（'+(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')+'）の表示です。最新を読み込み中…',true);
+  }catch(e){}
+}
 function btn(t,cls,fn){ const b=el('button',cls,t); b.onclick=fn; return b; }
 function memoEdit(card,i){
   if(card.querySelector('textarea')) return;
@@ -133,16 +171,25 @@ function memoEdit(card,i){
   card.appendChild(ta); card.appendChild(save); ta.focus();
 }
 // ★v1.02 押したらすぐ画面を変え、送信は裏で1件ずつ。失敗した件だけ元に戻す
-function act(i,a,memo){
-  const before={open:i.open, st:i.st, memo:i.memo, doneBy:i.doneBy};
-  if(a==='done'){ i.open=false; i.st='対応済み'; i.doneBy='送信中…'; }
-  else if(a==='wait'){ i.st='回答待ち'; }
-  else if(a==='reopen'){ i.open=true; i.st='未対応'; }
-  else if(a==='memo'){ i.memo=memo||''; }
-  i.pending=(i.pending||0)+1;
-  QUEUE.push({i:i,a:a,memo:memo,before:before});
+function act(i,a,memo){ actMany([i],a,memo); }
+function actMany(list,a,memo){   // ★v1.07 1件でも複数でも1回で送る
+  const befores=list.map(function(i){ return {open:i.open, st:i.st, memo:i.memo, doneBy:i.doneBy}; });
+  list.forEach(function(i){
+    if(a==='done'){ i.open=false; i.st='対応済み'; i.doneBy='送信中…'; }
+    else if(a==='wait'){ i.st='回答待ち'; }
+    else if(a==='reopen'){ i.open=true; i.st='未対応'; }
+    else if(a==='memo'){ i.memo=memo||''; }
+    i.pending=(i.pending||0)+1;
+  });
+  QUEUE.push({items:list,a:a,memo:memo,befores:befores});
   draw(); status();
   run();
+}
+function barDraw(){   // ★v1.07
+  const n=Object.keys(SEL).length;
+  $('bar').style.display=(SELMODE&&TAB!=='done')?'flex':'none';
+  $('selN').textContent=n+'件を選択中';
+  $('bulk').disabled=!n;
 }
 function status(){
   const n=QUEUE.length+(RUNNING?1:0);
@@ -154,14 +201,17 @@ async function run(){
   if(RUNNING) return; RUNNING=true;
   while(QUEUE.length){
     const q=QUEUE.shift(); status();
-    let ok=false, msg='';
+    const ids=q.items.map(function(i){ return i.id; });
+    let res=null, msg='';
     try{
-      const r=await jsonp(GAS_URL+'?mode=lf_act&id='+encodeURIComponent(q.i.id)+'&act='+q.a+'&it='+encodeURIComponent(TOKEN)+(q.a==='memo'?'&memo='+encodeURIComponent(q.memo||''):''));
+      const r=await jsonp(GAS_URL+'?mode=lf_act&ids='+encodeURIComponent(ids.join(','))+'&act='+q.a+'&it='+encodeURIComponent(TOKEN)+(q.a==='memo'?'&memo='+encodeURIComponent(q.memo||''):''));
       if(relogin(r)) return;   // ★v1.06
-      ok=!!r.ok; msg=(r.msg||'').replace(/「(回答あり|回答待ち)」/g,function(m,x){ return '「'+lab(x)+'」'; });   // ★v1.01
-    }catch(e){ msg=q.i.id+'：通信できませんでした。届いているかもしれないので「最新にする」で確かめてください。'; }
-    q.i.pending--;
-    if(!ok){ Object.assign(q.i,q.before); FAILS.push(msg||q.i.id+'：送れませんでした'); draw(); }
+      res=r; msg=(r.msg||'').replace(/「(回答あり|回答待ち)」/g,function(m,x){ return '「'+lab(x)+'」'; });   // ★v1.01
+    }catch(e){ msg=ids.join('・')+'：通信できませんでした。届いているかもしれないので「最新にする」で確かめてください。'; }
+    const okId={}; ((res&&res.results)||[]).forEach(function(x){ if(x.ok) okId[x.id]=true; });   // ★v1.07 件ごとの結果
+    let anyNg=false;
+    q.items.forEach(function(i,k){ i.pending--; if(!okId[i.id]){ Object.assign(i,q.befores[k]); anyNg=true; } });
+    if(anyNg){ FAILS.push(msg||ids.join('・')+'：送れませんでした'); draw(); }
   }
   RUNNING=false;
   const fails=FAILS.slice();
@@ -185,6 +235,7 @@ async function load(keepMsg){
     try{ sessionStorage.removeItem('lf_rl'); }catch(e){}
     $('who').textContent=r.me+'（'+r.depts.join('・')+'）';
     ITEMS=r.items||[]; THREAD={}; draw();   // ★v1.05 最新にしたらやり取りも読み直す
+    cacheSave(r); if(CACHE_NOTE){ CACHE_NOTE=false; show(''); }   // ★v1.07
     threadsAll();
   }catch(e){ show('通信できませんでした。「最新にする」を押してください。',false); }
 }
@@ -194,7 +245,10 @@ async function load(keepMsg){
     if(!liff.isLoggedIn()){ liff.login(); return; }
     TOKEN=liff.getIDToken()||'';
     if(!TOKEN){ show('LINEで開き直してください（本人確認ができませんでした）。',false); return; }
-    await load();
+    try{ UID=(liff.getDecodedIDToken()||{}).sub||''; }catch(e){}   // ★v1.07 前回の表示は同じ人のときだけ
+    if(UID) cacheShow();
+    $('bulk').onclick=bulkDone;
+    await load(true);
   }catch(e){ show('LINEで開き直してください。',false); }
 })();
 </script>
