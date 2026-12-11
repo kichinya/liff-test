@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
-<!-- ★v1.00 2026-12-11 新規（LineFollowLiff.gs v21.39）
+<!-- ★v1.01 2026-12-11 画面に出す状態の名前だけを変える（回答あり→返事が来た（確認して済みに）／回答待ち→返事待ち（近藤さんなど））。記録の状態名は変えない
+     ★v1.00 2026-12-11 新規（LineFollowLiff.gs v21.39）
      BOグループのノートのリンクから開く。開いた人の部門の件だけを出す（部門は管理マスタの○）。
      本人確認は LINE の IDトークンを GAS が LINE に問い合わせて行う。この画面では判定しない。
      ボタンは［対応済み］［回答待ち］［メモ］と、済みの件の［戻す］だけ。 -->
@@ -47,6 +48,8 @@
 const LIFF_ID = '2010751229-WAxX1MGK';   // LIFFアプリ「BO対応一覧」（清掃挙手チャネル。2026-12-11 追加）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbx_ubqKRZeQfNL7qIiElNzE0iTjvq7487Hzx3xor8P4M-u55hF7-EL0n8G-5nYofc_sXg/exec';
 let TOKEN = '', ITEMS = [], TAB = 'open', BUSY = false;
+const LABEL = { '回答あり': '返事が来た（確認して済みに）', '回答待ち': '返事待ち（近藤さんなど）' };   // ★v1.01 表示だけ
+function lab(st){ return LABEL[st] || st; }
 function $(id){ return document.getElementById(id); }
 function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
 function show(text, ok){ $('msg').innerHTML=''; if(!text) return; $('msg').appendChild(el('div','box '+(ok?'ok':'ng'),text)); }
@@ -79,14 +82,14 @@ function draw(){
   if(!xs.length){ L.appendChild(el('div','empty', TAB==='done'?'直近7日の済みはありません':'まだの件はありません')); return; }
   xs.forEach(function(i){
     const c=el('div','card');
-    const m=el('div','meta'); m.appendChild(el('span',null,i.id+' ・ '+i.grp+' ・ '+i.at)); m.appendChild(el('span','st s-'+i.st,i.st)); c.appendChild(m);
+    const m=el('div','meta'); m.appendChild(el('span',null,i.id+' ・ '+i.grp+' ・ '+i.at)); m.appendChild(el('span','st s-'+i.st,lab(i.st))); c.appendChild(m);
     c.appendChild(el('div','body',i.from+'：'+i.body));
     c.appendChild(el('div','who', i.open ? '担当：'+i.who+' ／ 次：'+i.next : '済み：'+i.doneBy));
     if(i.memo) c.appendChild(el('div','memo','メモ：'+i.memo));
     const bs=el('div','btns');
     if(i.open){
       bs.appendChild(btn('対応済み','main',function(){ act(i,'done'); }));
-      if(i.st!=='回答待ち') bs.appendChild(btn('回答待ち','',function(){ act(i,'wait'); }));
+      if(i.st!=='回答待ち') bs.appendChild(btn(lab('回答待ち'),'',function(){ act(i,'wait'); }));
       bs.appendChild(btn('メモ','',function(){ memoEdit(c,i); }));
     } else {
       bs.appendChild(btn('戻す','',function(){ act(i,'reopen'); }));
@@ -106,7 +109,7 @@ async function act(i,a,memo){
   if(BUSY) return; BUSY=true; show('送信中…',true);
   try{
     const r=await jsonp(GAS_URL+'?mode=lf_act&id='+encodeURIComponent(i.id)+'&act='+a+'&it='+encodeURIComponent(TOKEN)+(a==='memo'?'&memo='+encodeURIComponent(memo||''):''));
-    show(r.msg||'', !!r.ok);
+    show((r.msg||'').replace(/「(回答あり|回答待ち)」/g,function(m,x){ return '「'+lab(x)+'」'; }), !!r.ok);   // ★v1.01
     if(r.ok) await load(true);
   }catch(e){ show('通信できませんでした。届いているかもしれないので「最新にする」で確かめてください。',false); }
   BUSY=false;
