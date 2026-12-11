@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
-<!-- ★v1.03 2026-12-11 ［やり取りを見る］で、その件のリプライのやり取りをスレッドの形で開く（開いたときだけ読む）
+<!-- ★v1.04 2026-12-11 ボタン名：自分がメンションした件は［解決済み］、メンションを受けた件は［対応済み］（どちらも状態は「対応済み」）
+     ★v1.03 2026-12-11 ［やり取りを見る］で、その件のリプライのやり取りをスレッドの形で開く（開いたときだけ読む）
      ★v1.02 2026-12-11 押したらすぐ画面に反映し、送信は裏で順番に行う（［対応済み］を続けて押せる）。送れなかった件だけ元に戻して知らせる。一覧の読み直しは送り終えてから1回
      ★v1.01 2026-12-11 画面に出す状態の名前だけを変える（回答あり→返事が来た（確認して済みに）／回答待ち→返事待ち（近藤さんなど））。記録の状態名は変えない
      ★v1.00 2026-12-11 新規（LineFollowLiff.gs v21.39）
@@ -108,7 +109,7 @@ function draw(){
     }
     const bs=el('div','btns');
     if(i.open){
-      bs.appendChild(btn('対応済み','main',function(){ act(i,'done'); }));
+      bs.appendChild(btn(i.asked?'解決済み':'対応済み','main',function(){ act(i,'done'); }));   // ★v1.04
       if(i.st!=='回答待ち') bs.appendChild(btn(lab('回答待ち'),'',function(){ act(i,'wait'); }));
       bs.appendChild(btn('メモ','',function(){ memoEdit(c,i); }));
     } else {
