@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
-<!-- ★v1.07 2026-12-11 ①開いた瞬間に前回の一覧を出す（端末に覚える。本人のLINEと同じときだけ）。裏で最新に入れ替える
+<!-- ★v1.08 2026-12-11 本人確認の期限切れ：ページの読み直しでは古い確認のまま（v1.06 が効かなかった）→ LIFF の入口（liff.line.me）から開き直して新しい確認をもらう。
+     開く前にも期限を見て、切れていれば先に開き直す。開き直しは5分に1回まで（くり返さない）
+     ★v1.07 2026-12-11 ①開いた瞬間に前回の一覧を出す（端末に覚える。本人のLINEと同じときだけ）。裏で最新に入れ替える
      ②［まとめて選ぶ］でチェックした件を［まとめて対応済み］1回で送る（lf_act の ids）
      ★v1.06 2026-12-11 本人確認の期限切れ（relogin）は、画面を1回だけ自動で開き直す。2回目は案内を出す
      ★v1.05 2026-12-11 やり取りは一覧を読んだ直後に全件まとめて裏で読む（lf_threads）。開いたときにはもう出ている
@@ -141,10 +143,19 @@ function draw(){
     L.appendChild(c);
   });
 }
-function relogin(r){   // ★v1.06 期限切れなら1回だけ開き直す
+function relaunch(){   // ★v1.08 LIFF の入口から開き直す（新しい本人確認をもらう）。5分に1回まで
+  try{
+    const last=Number(localStorage.getItem('lf_rl')||0);
+    if(Date.now()-last<5*60*1000) return false;
+    localStorage.setItem('lf_rl',String(Date.now()));
+  }catch(e){}
+  try{ if(!liff.isInClient()) liff.logout(); }catch(e){}
+  location.href='https://liff.line.me/'+LIFF_ID+location.search;
+  return true;
+}
+function relogin(r){   // 期限切れなら開き直す
   if(!r||!r.relogin) return false;
-  try{ if(!sessionStorage.getItem('lf_rl')){ sessionStorage.setItem('lf_rl','1'); location.reload(); return true; } }catch(e){}
-  return false;
+  return relaunch();
 }
 function bulkDone(){   // ★v1.07
   const list=ITEMS.filter(function(i){ return SEL[i.id]&&i.open; });
@@ -232,7 +243,7 @@ async function load(keepMsg){
   try{
     const r=await jsonp(GAS_URL+'?mode=lf_list&it='+encodeURIComponent(TOKEN));
     if(!r.ok){ if(relogin(r)) return; $('who').textContent=''; show(r.msg||'開けませんでした。',false); ITEMS=[]; draw(); return; }   // ★v1.06
-    try{ sessionStorage.removeItem('lf_rl'); }catch(e){}
+
     $('who').textContent=r.me+'（'+r.depts.join('・')+'）';
     ITEMS=r.items||[]; THREAD={}; draw();   // ★v1.05 最新にしたらやり取りも読み直す
     cacheSave(r); if(CACHE_NOTE){ CACHE_NOTE=false; show(''); }   // ★v1.07
@@ -245,7 +256,9 @@ async function load(keepMsg){
     if(!liff.isLoggedIn()){ liff.login(); return; }
     TOKEN=liff.getIDToken()||'';
     if(!TOKEN){ show('LINEで開き直してください（本人確認ができませんでした）。',false); return; }
-    try{ UID=(liff.getDecodedIDToken()||{}).sub||''; }catch(e){}   // ★v1.07 前回の表示は同じ人のときだけ
+    let dec={}; try{ dec=liff.getDecodedIDToken()||{}; }catch(e){}
+    UID=dec.sub||'';   // ★v1.07 前回の表示は同じ人のときだけ
+    if(dec.exp && dec.exp*1000 < Date.now()+60*1000){ if(relaunch()) return; }   // ★v1.08 期限が切れていれば先に開き直す
     if(UID) cacheShow();
     $('bulk').onclick=bulkDone;
     await load(true);
