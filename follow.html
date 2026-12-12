@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LINE対応</title>
+<!-- ★v1.18 2026-12-12 やり取り・チャンネルの返信を LINE と同じ吹き出しに（自分の発言は右・緑、ほかの人は左・灰。菊地 11:31）。GAS v21.54 と揃えて出す -->
+<!-- ★v1.17 2026-12-12 名前の下に「事務BO：小島・井上で共有」を出す（同じ部門の人と同じ件を見ていると分かるように。事務BO 12/12）。GAS v21.53 と揃えて出す -->
 <!-- ★v1.16 2026-12-11 ［不在］BOの稼働不可（終日・午前・午後・時間／毎週の曜日）を入れて、今日から14日分を互いに見る（菊地 18:52）。GAS v21.52（LineFollowAbsence.gs）と揃えて出す -->
 <!-- ★v1.15 2026-12-11 誰から誰宛てかを1行目に大きく出す（「井上 → 近藤」「Cc 小島」）。やり取り・チャンネルの1通ずつにも宛先（菊地 18:16）。GAS v21.50 と揃えて出す -->
 <!-- ★v1.14 2026-12-11 ［チャンネル］物件・グループごとに発言を全部ならべ、リプライと件のつながりでスレッドにする（菊地 16:54）。
@@ -102,6 +104,12 @@
   .seg button.on{background:#222;color:#fff;border-color:#222}
   .fm input,.fm select{font-size:15px;padding:7px;border:1px solid #ccd;border-radius:8px;background:#fff}
   .ab{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:4px 0}
+  .bb{display:flex;flex-direction:column;align-items:flex-start;margin:8px 0}   /* ★v1.18 吹き出し */
+  .bb .h{font-size:11px;color:#888;margin:0 4px 2px}
+  .bb .t{max-width:85%;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;background:#f1f2f4;border-radius:14px 14px 14px 4px;padding:7px 10px}
+  .bb.me{align-items:flex-end}
+  .bb.me .t{background:#c9f0b4;border-radius:14px 14px 4px 14px}
+  .th.me{background:#f2fbec}
   .reload{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #ccd;background:#fff}
 </style>
 </head>
@@ -232,7 +240,7 @@ function draw(){
       if(OPEN[i.id]){
         const box=el('div','thr');
         if(!T) box.appendChild(el('div','who', THR_STATE==='ng' ? 'やり取りを読めませんでした。閉じて開き直すと読み直します' : '読み込み中…'));
-        else T.forEach(function(m){ const d=el('div','msg'); d.appendChild(el('div','h',m.at+' '+toText(m)+(ccText(m)?'（'+ccText(m)+'）':''))); d.appendChild(el('div','t',m.text)); box.appendChild(d); });   // ★v1.15
+        else T.forEach(function(m){ box.appendChild(bubble(m,m.text)); });   // ★v1.18 吹き出し
         c.appendChild(box);
       }
     }
@@ -394,7 +402,14 @@ function chDraw(){
     c.onclick=function(){ chMsgs(x.gid); }; V.appendChild(c);
   });
 }
+function teamText(t){ t=t||{}; const ks=Object.keys(t).filter(function(k){ return (t[k]||[]).length>1; }); return ks.length?' ／ '+ks.map(function(k){ return k+'：'+t[k].join('・')+'で共有'; }).join('、'):''; }   // ★v1.17
 function deptLabel(ds){ ds=ds||[]; return ds.indexOf('システム担当')>=0||ds.indexOf('代表')>=0 ? '全部門' : ds.join('・'); }   // ★v1.15
+function bubble(m,text){   // ★v1.18 自分は右・緑、ほかの人は左・灰。自分の発言は名前を出さず宛先だけ
+  const d=el('div','bb'+(m.mine?' me':''));
+  const to=(m.to||[]).join('・'), cc=ccText(m);
+  d.appendChild(el('div','h',m.mine ? m.at+(to?' → '+to:'')+(cc?'（'+cc+'）':'') : m.at+' '+toText(m)+(cc?'（'+cc+'）':'')));
+  d.appendChild(el('div','t',text)); return d;
+}
 function toText(m){   // ★v1.15 「井上 → 近藤」。宛先が無いときは送った人だけ
   const to=(m.to||[]).join('・'); return ((m.from!=null?m.from:m.who)||'')+(to?' → '+to:'');   // 件は from（最初の発信者）、1通は who
 }
@@ -431,7 +446,7 @@ function thCard(t,r,IT,pins){
       lt.onclick=function(){ CHOPEN[r]=true; const y=window.scrollY; chDraw(); window.scrollTo(0,y); }; c.appendChild(lt); }
     else {
       const box=el('div','rp');
-      reps.forEach(function(x){ const d=el('div','msg'); d.appendChild(el('div','h',x.at+' '+toText(x)+(ccText(x)?'（'+ccText(x)+'）':''))); d.appendChild(el('div','t',x.t)); if(IT[x.m]) itemBox(d,IT[x.m]); box.appendChild(d); });
+      reps.forEach(function(x){ const d=bubble(x,x.t);   // ★v1.18 d.appendChild(el('div','t',x.t)); if(IT[x.m]) itemBox(d,IT[x.m]); box.appendChild(d); });
       c.appendChild(box);
       c.appendChild(btn('▲ 返信を閉じる','tog',function(){ CHOPEN[r]=false; const y=window.scrollY; chDraw(); window.scrollTo(0,y); }));
     }
@@ -548,7 +563,7 @@ async function load(keepMsg){
     const r=await jsonp(GAS_URL+'?mode=lf_list&it='+encodeURIComponent(TOKEN));
     if(!r.ok){ if(relogin(r)) return; $('who').textContent=''; show(r.msg||'開けませんでした。',false); ITEMS=[]; draw(); return; }   // ★v1.06
 
-    $('who').textContent=r.me+'（'+deptLabel(r.depts)+'）';
+    $('who').textContent=r.me+'（'+deptLabel(r.depts)+'）'+teamText(r.team);   // ★v1.17
     ITEMS=r.items||[]; THREAD={}; LAST_LOAD=Date.now();
     if(!TAB_TOUCHED&&ITEMS.some(function(i){ return inTab(i,'mine'); })) TAB='mine';   // ★v1.12   // ★v1.10 自分の番があれば最初はそこ
     draw();   // ★v1.05 最新にしたらやり取りも読み直す
