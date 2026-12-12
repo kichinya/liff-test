@@ -110,6 +110,8 @@
   .bb.me{align-items:flex-end}
   .bb.me .t{background:#c9f0b4;border-radius:14px 14px 4px 14px}
   .th.me{background:#f2fbec}
+  #who{white-space:pre-line}   /* ★v1.18 共有の行は2行目に */
+  .top .reload{white-space:nowrap;flex:0 0 auto}
   .reload{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #ccd;background:#fff}
 </style>
 </head>
@@ -402,7 +404,7 @@ function chDraw(){
     c.onclick=function(){ chMsgs(x.gid); }; V.appendChild(c);
   });
 }
-function teamText(t){ t=t||{}; const ks=Object.keys(t).filter(function(k){ return (t[k]||[]).length>1; }); return ks.length?' ／ '+ks.map(function(k){ return k+'：'+t[k].join('・')+'で共有'; }).join('、'):''; }   // ★v1.17
+function teamText(t){ t=t||{}; const ks=Object.keys(t).filter(function(k){ return (t[k]||[]).length>1; }); return ks.length?'\n'+ks.map(function(k){ return k+'：'+t[k].join('・')+'で共有'; }).join('、'):''; }   // ★v1.17
 function deptLabel(ds){ ds=ds||[]; return ds.indexOf('システム担当')>=0||ds.indexOf('代表')>=0 ? '全部門' : ds.join('・'); }   // ★v1.15
 function bubble(m,text){   // ★v1.18 自分は右・緑、ほかの人は左・灰。自分の発言は名前を出さず宛先だけ
   const d=el('div','bb'+(m.mine?' me':''));
@@ -433,7 +435,7 @@ function itemBox(c,i){   // 件の状態とボタン（やること一覧と同�
   c.appendChild(bs);
 }
 function thCard(t,r,IT,pins){
-  const c=el('div','th'+(r===FOCUS?' hit':'')); c.id='t-'+r;
+  const c=el('div','th'+(r===FOCUS?' hit':'')+((t.root||t.rep[0]).mine?' me':'')); c.id='t-'+r;   // ★v1.18 自分が始めたスレッドは薄い緑
   const m=t.root||t.rep[0], on=pins.indexOf(r)>=0;
   const h=mhead(toText(m)+(ccText(m)?'（'+ccText(m)+'）':''),m.at); const pb=el('button','pin',on?'📌 外す':'📌');
   pb.onclick=function(ev){ ev.stopPropagation(); chPin(r,!on,{mid:r,gid:CH,grp:CHD.name,at:m.at,who:m.who,t:String(m.t).slice(0,120)}); };
@@ -446,7 +448,7 @@ function thCard(t,r,IT,pins){
       lt.onclick=function(){ CHOPEN[r]=true; const y=window.scrollY; chDraw(); window.scrollTo(0,y); }; c.appendChild(lt); }
     else {
       const box=el('div','rp');
-      reps.forEach(function(x){ const d=bubble(x,x.t);   // ★v1.18 d.appendChild(el('div','t',x.t)); if(IT[x.m]) itemBox(d,IT[x.m]); box.appendChild(d); });
+      reps.forEach(function(x){ const d=bubble(x,x.t); if(IT[x.m]) itemBox(d,IT[x.m]); box.appendChild(d); });   // ★v1.18 吹き出し
       c.appendChild(box);
       c.appendChild(btn('▲ 返信を閉じる','tog',function(){ CHOPEN[r]=false; const y=window.scrollY; chDraw(); window.scrollTo(0,y); }));
     }
