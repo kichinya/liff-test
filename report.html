@@ -183,7 +183,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div id="loading" class="center"><div class="spinner"></div><div id="loadtext">LINEと接続しています…</div><div style="font-size:11px;color:#bbb;margin-top:10px">v9.95</div></div>
+  <div id="loading" class="center"><div class="spinner"></div><div id="loadtext">LINEと接続しています…</div><div style="font-size:11px;color:#bbb;margin-top:10px">v9.96</div></div>
   <!-- ★v5.44 物件リストだけが読めなかったときの案内。画面はふさがない。 -->
   <div id="jobsbar" class="hidden" style="background:#fdecea;border:1px solid #f5c6cb;color:#8a2b2b;
     border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7;margin-bottom:12px"></div>
@@ -212,6 +212,7 @@
       <div class="mbtn" onclick="go('mykin')"><div class="ico">🕐</div>勤怠の確認</div>
       <div class="mbtn" onclick="go('help')"><div class="ico">❓</div>使い方</div>
       <div class="mbtn" onclick="go('rules')"><div class="ico">📘</div>ルール</div><!-- ★v9.92 -->
+      <div class="mbtn" onclick="go('manuals')"><div class="ico">🧹</div>物件マニュアル</div><!-- ★v9.96 -->
     </div>
     <p class="hint" style="margin-top:14px">
       📅 予定の確認とカレンダーへの追加は「清掃希望を送信」→【マイ予定】へ移りました。
@@ -275,6 +276,14 @@
     <h1 id="rl-title">📘 ルール</h1>
     <div id="msg-rules" class="msg"></div>
     <div id="rl-body"></div>
+  </div>
+
+  <!-- ★v9.96 物件ごとの清掃マニュアル（Notionの公開ページ。中身はNotion側だけを直す。ここは一覧のリンクだけ） -->
+  <div id="v-manuals" class="hidden">
+    <button class="back" onclick="go('menu')">← 戻る</button>
+    <h1>🧹 物件マニュアル</h1>
+    <p class="lead">清掃に行く物件を押すと、マニュアルが開きます。鍵の番号も載っているので、ほかの人には送らないでください。</p>
+    <div id="mn-body"></div>
   </div>
 
   <!-- ★v4.52 使い方 -->
@@ -1277,6 +1286,7 @@ function go(name){
     $('e-purpose').placeholder='例）トイレットペーパー・洗剤';
   }
   if (name==='late')     loadLate();       // ★v4.55 打刻の後入れ
+  if (name==='manuals')  drawManuals();   // ★v9.96
   if (name==='rules')    loadRules();      // ★v9.92 スタッフ向けルール
   if (name==='mykin')    { KIN_LOADED=true; kinTab('kintai'); MYBANK.loaded=false; loadMyKinFirst(); } // ★v9.14 勤怠の確認／★v9.36 二重に読まない
 }
@@ -1287,6 +1297,35 @@ function go(name){
    ・html は GAS 側でエスケープ済み（太字とリンクだけ戻してある）。
    ・1回読めたら、この画面を開いている間は読み直さない。 */
 let RULES_LOADED = false;
+
+// ★v9.96 物件マニュアルの一覧。物件を増やしたら MANUALS に1行足す（ページIDはNotionのURL末尾32桁）。
+//   MANUAL_BASE は Notion で「Webで公開」したあとのサイトのURLに合わせる。
+const MANUAL_BASE = 'https://dorian-shear-265.notion.site/';
+const MANUAL_COMMON = ['全物件共通の清掃ルール・チェックリスト','434ab90aee9d8110a2bed1720162ed2a'];
+const MANUALS = [
+  ['藤沢', [['木賃屋（江の島）','434ab90aee9d81d6a0e8db8e4cc900c0'],['江ノ島ハウス','434ab90aee9d813b84b6d965d5e45d45'],["Kala's Blue Crush",'434ab90aee9d8101a3abe82031debca1'],['Light鵠沼','434ab90aee9d813c8509d9f469dc4b96']]],
+  ['鎌倉', [['ヒューゲル腰越','434ab90aee9d81e985a5f53613e40efb'],['稲村ケ崎','434ab90aee9d81cb8dddf8ae820e6ce3'],['Lofter材木座','434ab90aee9d81709d33e6d8120dd8f0'],['篠田邸','434ab90aee9d813fa674d6b78ea1e2c5']]],
+  ['葉山', [['西川邸','434ab90aee9d810ba097e0ce163661e1'],['一色','434ab90aee9d814b9b9ec246c7d8a234'],['葉山サンセット','434ab90aee9d81dd9397ef1452a0014a'],['さんぽ','42dab90aee9d8132bb5ee5dc3d2da368']]],
+  ['逗子', [['逗子葉山ハウス','434ab90aee9d816da3affcc4cb32e90d'],['逗子ワーケーションハウスなぎさ','434ab90aee9d81b4809ce4c04aa6fefe']]],
+  ['横須賀', [['第一A','434ab90aee9d8114a4c6caccd59773db'],['第一B','434ab90aee9d81d2b4ccc530171a478b'],['第六A','434ab90aee9d81caaed4d350b7e3e914'],['第六B','434ab90aee9d812bbcf0e1986008f2e6']]],
+  ['茅ヶ崎・平塚', [['cooee','434ab90aee9d81cfab13f5cba16ecbda'],['ベレーザ湘南201','434ab90aee9d81188595f1632017604d']]],
+  ['函館', [['9STAY','434ab90aee9d8164ba1be320e6fdab72']]],
+];
+function openManual(id){
+  const url = MANUAL_BASE + id;
+  if (window.liff && liff.isInClient()) liff.openWindow({ url: url, external: false });
+  else window.open(url, '_blank');
+}
+function drawManuals(){
+  const btn = (n,id) => '<button class="submit" style="margin-top:8px;background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600" onclick="openManual(\''+id+'\')">'+n+'</button>';
+  let h = btn('📘 '+MANUAL_COMMON[0], MANUAL_COMMON[1]);
+  MANUALS.forEach(([area, list]) => {
+    h += '<div style="margin-top:18px;font-size:13px;font-weight:700;color:var(--sub)">'+area+'</div>';
+    list.forEach(([n,id]) => { h += btn(n,id); });
+  });
+  $('mn-body').innerHTML = h;
+}
+
 async function loadRules(){
   if (RULES_LOADED) return;
   const body=$('rl-body');
@@ -3265,7 +3304,7 @@ function jobsFailed(why){
       //       my_kintai（勤怠ログ＋清掃ジョブ＋立替の走査）が飛んでいた。
       //       22名が通知直後に一斉に開くと、要らない実行が22本増える。
       if(t0==='bank'){ showView('mykin'); MYBANK.loaded=false; KIN_LOADED=false; kinTab('bank'); }
-      else if(t0 && ['expense','photo','overtime','supply','handover','quality','props','settings','help','late','mykin','rules'].indexOf(t0)>=0) go(t0);
+      else if(t0 && ['expense','photo','overtime','supply','handover','quality','props','settings','help','late','mykin','rules','manuals'].indexOf(t0)>=0) go(t0);
       else showView('menu');
       uiShown = true;
     }
