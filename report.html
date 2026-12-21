@@ -482,7 +482,7 @@
           <li><b>清掃日</b> を選びます（数日前の分も出せます）</li>
           <li>その日の物件から、対象の物件を選びます</li>
           <li>金額と用途を入れます</li>
-          <li>領収書の写真を選びます（<b>最大4枚</b>・任意）</li>
+          <li>領収書の写真を選びます（<b>最大4枚</b>）。<b>消耗品・備品／コインランドリー代／パーキング代は領収書の写真が無いと送れません</b><!-- ★v9.97 --></li>
         </ol>
         <div class="warn">
           ⚠️ <b>締切は毎月1日です。</b>前の月の分は1日までに出してください。締切を過ぎた月の清掃日は選べなくなります。<br>
@@ -751,7 +751,7 @@
       <label class="req">金額</label>
       <div class="amount-wrap"><span class="yen">¥</span><input id="e-amount" type="number" inputmode="numeric" min="1" placeholder="例）1200"></div>
       <label class="req" id="e-purlabel">用途</label><input id="e-purpose" type="text" placeholder="例）トイレットペーパー・洗剤">
-      <label>領収書の写真（複数可・最大4枚）</label>
+      <label id="e-photolabel">領収書の写真（複数可・最大4枚）</label><!-- ★v9.97 交通費以外は必須 -->
       <!-- ★v4.50 capture="environment" を外した。これが付いているとカメラが直接起動し、
            すでに撮ってある写真をライブラリから選べない。領収書は後から出すことが多い。 -->
       <label class="photo-btn">📷 領収書を撮影 / 選択<input id="e-photo" type="file" accept="image/*" multiple></label>
@@ -1551,6 +1551,8 @@ async function submitExpense(){
   // ★v9.27 用途が必須なのは🧻消耗品だけ。種別を選べば他は自明なので求めない。
   //   消耗品は「何を買ったか」がオーナー請求の明細になるので必須のまま。
   if(kind==='supply' && !purpose) return showErr('msg-expense','何を購入したかを入れてください。');
+  // ★v9.97 領収書が要る種別は写真が無いと送らない（サーバ側でも同じ判定で止める）
+  if(kind!=='transit' && !$('e-photo').files.length) return showErr('msg-expense','領収書の写真を添付してください。');
   const btn=event.target; btn.disabled=true; btn.textContent='送信中…';
   const reset=()=>{ btn.disabled=false; btn.textContent='この内容で送信する'; };
   try{
