@@ -166,7 +166,7 @@
   <!-- シフト提出（既存） -->
   <div id="view-shift">
     <div id="app">
-      <div class="loading" id="loading">LINEと接続しています…<div style="font-size:11px;color:#bbb;margin-top:8px">v5.70</div></div>
+      <div class="loading" id="loading">LINEと接続しています…<div style="font-size:11px;color:#bbb;margin-top:8px">v5.71</div></div>
     </div>
   </div>
 
@@ -238,6 +238,7 @@
   var handDate = {};                      // ★v4.18 ジョブキー -> 希望清掃日(yyyy-MM-dd)
   var handSolo = {};                      // ★v5.34 ジョブキー -> true(1名で対応する申告)
   var HAND_SHOW_ALL = false;              // ★v4.17 対応可物件の対象外も表示するか
+  var VENDOR = false;                     // ★VND-04b-2a 業者の従業員（挙手だけ・範囲外の切替を出さない）
   var HAND_OUT_COUNT = 0;                 // ★v4.17 対象外の件数（切替ボタンに出す）
   var handSel = {};                       // ★v3.46 { jobKey: 'HHMM' or '' }
   var handLoaded = false;
@@ -670,6 +671,7 @@
   //   交通費割増つきの緊急募集など「普段は行かないが今回は行ける」を拾うため。
   function buildScopeToggle(){
     var wrap = document.createElement('div');
+    if (VENDOR) return wrap;   // ★VND-04b-2a 業者は範囲内だけ
     var b = document.createElement('button');
     b.className = 'oosbtn';
     b.textContent = HAND_SHOW_ALL
@@ -1737,6 +1739,15 @@
       var res = null, ra = null;
       var boot = await jsonp(GAS_URL + '?mode=boot&userId=' + encodeURIComponent(ME.userId))
         .catch(function(){ return null; });
+      // ★VND-04b-2a 業者の従業員は「挙手する」だけを出す（判定はサーバ：boot の vendor）
+      if (boot && boot.ok && boot.vendor){
+        VENDOR = true;
+        $('tab-shift').style.display = 'none';
+        $('tab-plan').style.display = 'none';
+        $('tabs').style.display = 'grid';
+        showTab('hand');
+        return;
+      }
       if (boot && boot.ok && (boot.shift || boot.assign)){
         res = boot.shift; ra = boot.assign;
       } else {
