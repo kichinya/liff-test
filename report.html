@@ -199,8 +199,7 @@
       <div class="mbtn" onclick="go('expense')"><div class="ico">💰</div>立替精算</div>
       <div class="mbtn" onclick="go('photo')"><div class="ico">📷</div>写真報告</div>
       <div class="mbtn" onclick="go('overtime')"><div class="ico">⏱</div>超過報告</div>
-      <div class="mbtn" onclick="go('supply')"><div class="ico">📦</div>備品発注</div>
-      <div class="mbtn" onclick="go('handover')"><div class="ico">📝</div>引き継ぎ</div>
+      <!-- ★MAN-02 備品発注・引き継ぎは廃止（忘れ物・破損・備品不足はオーナーグループへ直接。菊地さん 2026-12-26） -->
       <!-- ★★v7.99 「✨ 清掃品質」はメニューに出しません（社長指示 2026-08-29）。
            「報告は全員が使用するボタンのみにしたい」。
            入口は type=quality の直リンクだけ。チェック担当の通知にだけ入れます。
@@ -212,7 +211,7 @@
       <div class="mbtn" onclick="go('mykin')"><div class="ico">🕐</div>勤怠の確認</div>
       <div class="mbtn" onclick="go('help')"><div class="ico">❓</div>使い方</div>
       <div class="mbtn" onclick="go('rules')"><div class="ico">📘</div>ルール</div><!-- ★v9.92 -->
-      <div class="mbtn" onclick="go('manuals')"><div class="ico">🧹</div>物件マニュアル</div><!-- ★v9.96 -->
+      <!-- ★MAN-02 物件マニュアルの一覧は廃止（マイ予定の📘マニュアルだけにする。菊地さん 2026-12-26） -->
     </div>
     <p class="hint" style="margin-top:14px">
       📅 予定の確認とカレンダーへの追加は「清掃希望を送信」→【マイ予定】へ移りました。
@@ -278,14 +277,6 @@
     <div id="rl-body"></div>
   </div>
 
-  <!-- ★v9.96 物件ごとの清掃マニュアル（Notionの公開ページ。中身はNotion側だけを直す。ここは一覧のリンクだけ） -->
-  <div id="v-manuals" class="hidden">
-    <button class="back" onclick="go('menu')">← 戻る</button>
-    <h1>🧹 物件マニュアル</h1>
-    <p class="lead">清掃に行く物件を押すと、マニュアルが開きます。鍵の番号も載っているので、ほかの人には送らないでください。</p>
-    <div id="mn-body"></div>
-  </div>
-
   <!-- ★v4.52 使い方 -->
   <div id="v-help" class="hidden">
     <button class="back" onclick="go('menu')">← 戻る</button>
@@ -293,8 +284,8 @@
     <div class="note" style="margin-bottom:14px">
       <b>どこに何があるか</b><br>
       LINEのトークの下にメニューがあります。<br><br>
-      📋 <b>報告</b>（いま開いているところ）… 立替精算／写真報告／超過報告／備品発注／引き継ぎ／
-      対応できる物件／移動手段・出発地／報告の取消／打刻の後入れ／<b>勤怠の確認</b>（打刻の記録・月の確認・振込先の口座）／<b>📘 ルール</b>／<b>🧹 物件マニュアル</b><br><!-- ★MAN-01 物件マニュアルを足した --><!-- ★v9.91 勤怠の確認が抜けていた ★v9.93 ルール -->
+      📋 <b>報告</b>（いま開いているところ）… 立替精算／写真報告／超過報告／
+      対応できる物件／移動手段・出発地／報告の取消／打刻の後入れ／<b>勤怠の確認</b>（打刻の記録・月の確認・振込先の口座）／<b>📘 ルール</b><br><!-- ★v9.91 勤怠の確認が抜けていた ★v9.93 ルール -->
       🙋 <b>清掃希望を送信</b> … 清掃希望日／挙手する／<b>マイ予定</b>（予定の確認・順番の変更・辞退・カレンダー追加・担当物件の📘マニュアル）<!-- ★MAN-01 -->
     </div>
     <p class="helpLead">
@@ -326,13 +317,14 @@
         </ul>
         <p><b>3️⃣ 物件のオーナーグループ</b></p>
         <ul>
-          <li>清掃を始めた時点で、標準の清掃時間内に終わらないと判断したとき</li>
-          <li>物件マニュアルは、<b>報告</b> の 🧹 物件マニュアル、または <b>マイ予定</b> の 📘 マニュアル から開けます</li><!-- ★MAN-01 LINEノートから移した -->
+          <li>清掃を始めた時点で、標準の清掃時間内に終わらないと判断したとき（実際に超過したら、終わってから <span class="k">報告</span> の ⏱ 超過報告）</li>
+          <li>忘れ物・破損を見つけたとき（写真をつけて）</li>
+          <li>備品が足りないとき（物件マニュアルに書いてある担当へメンションして依頼）</li><!-- ★MAN-02 -->
+          <li>物件マニュアルは、<b>マイ予定</b> の 📘 マニュアル から開けます</li><!-- ★MAN-02 -->
         </ul>
         <div class="warn">
           ⚠️ オーナーグループには、お客様であるオーナー様が入っています。
-          社内のこと（報酬・立替・金額、ほかのスタッフのこと）は書かないでください。お言葉づかいにもご注意ください。<br><br>
-          📌 備品が足りない・忘れ物・破損は、<span class="k">報告</span> の <b>📦 備品発注</b>・<b>📝 引き継ぎ</b> から送ると、そのままオーナー様へ届きます。
+          社内のこと（報酬・立替・金額、ほかのスタッフのこと）は書かないでください。お言葉づかいにもご注意ください。
         </div>
       </div>
     </details>
@@ -382,8 +374,8 @@
           <b>作業中に超過が確定したら、その時点でその物件のオーナーグループに一報ください。</b>
           ゲスト様へご請求する場合があります。作業が終わったら、改めて超過報告をお願いします。<br>
           時間どおりに終わった回には出ません。<br><br>
-          備品の不足・立替・申し送りは、案内が出ていなくてもメニューの
-          <span class="k">報告</span> からいつでも出せます。忘れないうちにその場でお願いします。
+          立替は、案内が出ていなくてもメニューの <span class="k">報告</span> からいつでも出せます。
+          備品の不足・忘れ物・破損は、物件のオーナーグループへ直接お送りください。<!-- ★MAN-02 -->
         </div>
       </div>
     </details>
@@ -428,16 +420,10 @@
           <span class="k">前の清掃の写真を送る</span> を押すと、前の清掃の分として受け付けます。<br><br>
           2人で入る清掃で、もう1人がすでに清掃前の写真を送っていれば「清掃前の写真は届いています」と出ます。そのまま清掃を始めてください。
         </div>
+        <p>🔧 <b>破損・故障・汚損・忘れ物</b>は、写真をつけて<b>物件のオーナーグループ</b>へ直接お送りください。<!-- ★MAN-02 --></p>
         <p>一部の物件は「写真はオーナー様グループのアルバムへ」と出ます。その物件は、オーナー様グループのアルバムに入れてください。</p>
         <p><b>あとから送るとき</b>は、<span class="k">報告</span> を開いて <span class="k">📷 写真報告</span> を選び、
         <b>清掃日</b>と物件、<span class="k">清掃前</span> か <span class="k">清掃後</span> を選んでください。</p>
-        <div class="warn" style="background:#fff8e1;border-color:#ffe4a1">
-          🔧 <b>破損・故障・汚損を見つけたときは、引き継ぎにも残してください</b><br>
-          写真だけだとフォルダに溜まるだけで、こちらから気づけないことがあります。
-          <span class="k">報告</span> の中の <span class="k">📝 引き継ぎ</span> に一言書いてください。
-          写真報告の画面にも <b>📝 引き継ぎを書く</b> のボタンがあります。<br>
-          <b>写真は先に送ってから</b>お願いします。
-        </div>
         <div class="warn">
           🔁 <b>あとから追加で送れます</b><br>
           同じ物件・同じ区分でも<b>何度でも送れます</b>。先に送った写真が消えることはありません。<br>
@@ -498,20 +484,16 @@
     </details>
 
     <details class="faq">
-      <summary>⏱ 超過報告・📦 備品発注・📝 引き継ぎ</summary>
+      <summary>⏱ 超過報告</summary><!-- ★MAN-02 備品発注・引き継ぎは廃止 -->
       <div class="body">
         <p>清掃中に起きたことを、文章で残せます。物件を選んで内容を書くだけです。</p>
         <ul>
           <li><b>⏱ 超過報告</b> … 想定より時間がかかったとき（例: 鍵のトラブルで30分超過）<br>
             超過が確定した時点でオーナーグループに一報 → 作業完了後にここから報告、の2回です</li>
-          <li><b>📦 備品発注</b> … 消耗品が足りないとき（例: トイレットペーパー残り1個）</li>
-          <li><b>📝 引き継ぎ</b> … 次に入る人に伝えたいとき（例: エアコンの効きが悪い）<br>
-            <b>破損・故障・汚損を見つけたときも、ここに書いてください。</b>写真とあわせてお願いします</li>
         </ul>
         <p>送ると管理側にも通知が届きます。返事が必要なものは、担当から改めてご連絡します。</p>
         <div class="warn" style="background:#fff8e1;border-color:#ffe082">
           <!-- ★v9.91 画面の表示（備品発注・引き継ぎはそのまま届く）に合わせた -->
-          📨 <b>📦 備品発注・📝 引き継ぎは、そのまま物件のオーナー様へ届きます</b>（<b>お名前は出ません</b>）。送る前にもう一度お読みください。<br>
           <b>⏱ 超過報告</b>は、内容によってオーナー様にも共有します。共有するかどうかは<b>こちらで確認してから</b>決めます。<br>
           どれも、まずは<b>見たままの事実</b>をそのまま書いてください。<br>
           金額のご相談や社内のことは、ここではなく<b>このトークにご返信ください</b>。<br>
@@ -805,23 +787,6 @@
       ※次の物件を送るときは、待たずにこの画面から選び直してください。ここまでの分は自動で締まります。
     </div>
 
-    <!-- ★v4.87 破損は写真だけでは伝わらない。
-         写真はフォルダに溜まるだけで、誰かが見に行かないと気づけない。
-         引き継ぎに文章で残して初めて、管理側とオーナー様に届く。
-         ★v5.16 送信ボタンの直下から【いちばん下】へ移した。
-           写真を送る手段が2つ（この画面／LINEのトーク）あるのに、
-           その途中に引き継ぎが挟まっていて、下のボタンに気づきにくかった。
-           「写真を送り終えたら引き継ぎ」の順に並べる。 -->
-    <div class="note" style="margin-top:22px;background:#fff8e1;border-color:#ffe4a1">
-      <b>🔧 破損・故障・汚損を見つけたとき</b><br>
-      写真を送るだけでは、こちらから気づけないことがあります。
-      <b>写真を送り終えたあと</b>、お手数ですが <b>📝 引き継ぎ</b> にも一言お願いします。<br>
-      <span style="color:#666">例）洗面台の下から水漏れ／リビングの椅子の脚が1本折れている</span>
-      <button class="btn" style="width:100%;margin-top:10px;padding:12px;font-size:14px;font-weight:700;
-        background:#fff;color:var(--green);border:1px solid var(--green);border-radius:10px"
-        onclick="go('handover')">📝 引き継ぎを書く</button>
-      <div class="hint" style="margin-top:6px">※ 先に写真を送ってから押してください。</div>
-    </div>
   </div>
 
   <!-- テキスト報告(超過/備品/引き継ぎ) -->
@@ -1175,13 +1140,6 @@ let OVER = { state:'none', jobs:[], months:[], msg:'' };   // none|loading|ok|fa
 // ★v7.15 送信ボタン直前の注意カードを出すか。既定 false（出さない）
 const SHOW_FOOT_NOTE = false;
 
-const OWNER_NOTE_SUPPLY =
-  '📦 <b>この画面は「発注が必要な備品」のご連絡です。</b><br>' +
-  '内容は<b>そのまま物件のオーナー様へ届きます</b>（<b>お名前は出ません</b>）。<br><br>' +
-  '💰 <b>ご自身で購入して立て替えた分は、こちらではなく<br>' +
-  '　　「💰 立替精算」からお願いします。</b><br><br>' +
-  '📷 写真は<b>物件のグループLINE</b>へ直接お送りください。';
-
 const OWNER_NOTE_AUTO =
   '📨 <b>書いた内容は、そのまま物件のオーナー様へ届きます。</b><br>' +
   '木賃屋では確認しませんので、<b>送る前にもう一度お読みください</b>。<br>' +
@@ -1216,12 +1174,7 @@ const OWNER_NOTE_OVER =
 //   ⚠️ GAS 側 Photoreportreceive.gs の PR_OWNER_AUTO と必ず揃えること。
 const TEXT_META = {
   overtime: { title:'⏱ 超過報告', kind:'超過',   owner:true, auto:false, note:OWNER_NOTE_OVER, label:'超過した理由', ph:'例）鍵のトラブルで30分超過しました' },   // ★v9.95
-  // ★v7.13 備品は書く内容が短く決まっている（何が足りないか）。
-  //   引き継ぎ用の長い注意書きは読み飛ばされるだけなので、必要な2点だけに絞る。
-  //   ・オーナー様へ直接届くこと（「備品発注」という名前からは想像できない）
-  //   ・金額を書かないこと（立替と混同して「〇〇円で買いました」と書く人が出る）
-  supply:   { title:'📦 備品発注', kind:'備品',   owner:true, auto:true,  note:OWNER_NOTE_SUPPLY, label:'発注が必要な備品', ph:'例）トイレットペーパー 残り1個、補充希望' },
-  handover: { title:'📝 引き継ぎ', kind:'引き継ぎ', owner:true, auto:true,  label:'引き継ぎの内容', ph:'例）エアコンの効きが悪い。次回確認願います' },
+  // ★MAN-02 備品発注（supply）・引き継ぎ（handover）は廃止。オーナーグループへ直接送る（菊地さん 2026-12-26）
 };
 
 
@@ -1233,7 +1186,7 @@ function showView(name){
   //   ⚠️ "v-" で始まる id は画面だけに使うこと。
   document.querySelectorAll('[id^="v-"]').forEach(function(el){ el.classList.add('hidden'); });
   $('loading').classList.add('hidden');
-  const t = (name==='overtime'||name==='supply'||name==='handover') ? 'text' : name;
+  const t = (name==='overtime') ? 'text' : name;   // ★MAN-02
   const el = $('v-'+t); if (el) el.classList.remove('hidden');
 }
 
@@ -1243,7 +1196,7 @@ function go(name){
     // ★v8.27 写真の欄は畳んだ状態に戻す（イレギュラーな操作なので既定では閉じる）
     const _p=$('q-photo'); if(_p) _p.open = false;
   }
-  if (name==='overtime'||name==='supply'||name==='handover'){
+  if (name==='overtime'){   // ★MAN-02
     const m = TEXT_META[name];
     $('t-title').textContent = m.title;
     $('t-content').placeholder = m.ph;
@@ -1263,8 +1216,7 @@ function go(name){
     $('t-content').value = '';                                  // 前回の入力を持ち越さない
     $('msg-text').className = 'msg'; $('msg-text').textContent = '';
     // ★v9.80 物件の中身は種別で違う。開くたびに入れ直す。
-    if (name === 'overtime') loadOverJobs();
-    else fillTextJobs();
+    loadOverJobs();   // ★MAN-02 テキスト報告は超過だけ
   }
   showView(name);
   if (name==='cancel') loadCancelList();   // ★v3.39 開くたびに取消候補を取り直す
@@ -1286,7 +1238,6 @@ function go(name){
     $('e-purpose').placeholder='例）トイレットペーパー・洗剤';
   }
   if (name==='late')     loadLate();       // ★v4.55 打刻の後入れ
-  if (name==='manuals')  drawManuals();   // ★v9.96
   if (name==='rules')    loadRules();      // ★v9.92 スタッフ向けルール
   if (name==='mykin')    { KIN_LOADED=true; kinTab('kintai'); MYBANK.loaded=false; loadMyKinFirst(); } // ★v9.14 勤怠の確認／★v9.36 二重に読まない
 }
@@ -1297,34 +1248,6 @@ function go(name){
    ・html は GAS 側でエスケープ済み（太字とリンクだけ戻してある）。
    ・1回読めたら、この画面を開いている間は読み直さない。 */
 let RULES_LOADED = false;
-
-// ★v9.96 物件マニュアルの一覧。物件を増やしたら MANUALS に1行足す（ページIDはNotionのURL末尾32桁）。
-//   MANUAL_BASE は Notion で「Webで公開」したあとのサイトのURLに合わせる。
-const MANUAL_BASE = 'https://dorian-shear-265.notion.site/';
-const MANUAL_COMMON = ['全物件共通の清掃ルール・チェックリスト','434ab90aee9d8110a2bed1720162ed2a'];
-const MANUALS = [
-  ['藤沢', [['木賃屋（江の島）','434ab90aee9d81d6a0e8db8e4cc900c0'],['江ノ島ハウス','434ab90aee9d813b84b6d965d5e45d45'],["Kala's Blue Crush",'434ab90aee9d8101a3abe82031debca1'],['Light鵠沼','434ab90aee9d813c8509d9f469dc4b96']]],
-  ['鎌倉', [['ヒューゲル腰越','434ab90aee9d81e985a5f53613e40efb'],['稲村ケ崎','434ab90aee9d81cb8dddf8ae820e6ce3'],['Lofter材木座','434ab90aee9d81709d33e6d8120dd8f0'],['篠田邸','434ab90aee9d813fa674d6b78ea1e2c5']]],
-  ['葉山', [['西川邸','434ab90aee9d810ba097e0ce163661e1'],['一色','434ab90aee9d814b9b9ec246c7d8a234'],['葉山サンセット','434ab90aee9d81dd9397ef1452a0014a'],['さんぽ','42dab90aee9d8132bb5ee5dc3d2da368']]],
-  ['逗子', [['逗子葉山ハウス','434ab90aee9d816da3affcc4cb32e90d'],['逗子ワーケーションハウスなぎさ','434ab90aee9d81b4809ce4c04aa6fefe']]],
-  ['横須賀', [['第一A','434ab90aee9d8114a4c6caccd59773db'],['第一B','434ab90aee9d81d2b4ccc530171a478b'],['第六A','434ab90aee9d81caaed4d350b7e3e914'],['第六B','434ab90aee9d812bbcf0e1986008f2e6']]],
-  ['茅ヶ崎・平塚', [['cooee','434ab90aee9d81cfab13f5cba16ecbda'],['ベレーザ湘南201','434ab90aee9d81188595f1632017604d']]],
-  ['函館', [['9STAY','434ab90aee9d8164ba1be320e6fdab72']]],
-];
-function openManual(id){
-  const url = MANUAL_BASE + id;
-  if (window.liff && liff.isInClient()) liff.openWindow({ url: url, external: false });
-  else window.open(url, '_blank');
-}
-function drawManuals(){
-  const btn = (n,id) => '<button class="submit" style="margin-top:8px;background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600" onclick="openManual(\''+id+'\')">'+n+'</button>';
-  let h = btn('📘 '+MANUAL_COMMON[0], MANUAL_COMMON[1]);
-  MANUALS.forEach(([area, list]) => {
-    h += '<div style="margin-top:18px;font-size:13px;font-weight:700;color:var(--sub)">'+area+'</div>';
-    list.forEach(([n,id]) => { h += btn(n,id); });
-  });
-  $('mn-body').innerHTML = h;
-}
 
 async function loadRules(){
   if (RULES_LOADED) return;
@@ -1748,13 +1671,6 @@ function setTextOpts(list, emptyMsg){
     o.value=j.jobKey; o.textContent=(j.label||j.name);
     sel.appendChild(o);
   });
-}
-
-/** 備品・引き継ぎ（と、読み込み前の表示） */
-function fillTextJobs(){
-  const nt=$('t-note'); if(nt) nt.textContent='';
-  if(!JOBS_LOADED){ setTextOpts([], '物件を読み込んでいます…'); return; }
-  setTextOpts(TODAY_JOBS, '本日の清掃物件がありません');
 }
 
 /** 超過報告：未報告の超過だけを GAS から取る */
@@ -3306,7 +3222,7 @@ function jobsFailed(why){
       //       my_kintai（勤怠ログ＋清掃ジョブ＋立替の走査）が飛んでいた。
       //       22名が通知直後に一斉に開くと、要らない実行が22本増える。
       if(t0==='bank'){ showView('mykin'); MYBANK.loaded=false; KIN_LOADED=false; kinTab('bank'); }
-      else if(t0 && ['expense','photo','overtime','supply','handover','quality','props','settings','help','late','mykin','rules','manuals'].indexOf(t0)>=0) go(t0);
+      else if(t0 && ['expense','photo','overtime','quality','props','settings','help','late','mykin','rules']   /* ★MAN-02 */.indexOf(t0)>=0) go(t0);
       else showView('menu');
       uiShown = true;
     }
@@ -3357,8 +3273,7 @@ function jobsFailed(why){
     TODAY_JOBS = todayJobs;
     JOBS_LOADED = true;
     if($('v-text') && !$('v-text').classList.contains('hidden')){
-      if($('v-text').dataset.type === 'overtime') { if(OVER.state==='none') loadOverJobs(); }
-      else fillTextJobs();
+      if(OVER.state==='none') loadOverJobs();   // ★MAN-02 テキスト報告は超過だけ
     }
 
     // ★v4.85 写真報告も 清掃日 → 物件 の2段（直近7日）。
