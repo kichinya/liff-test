@@ -91,6 +91,8 @@
   .pBody{ flex:1; min-width:0; }
   .pNm{ font-size:14px; font-weight:700; line-height:1.4; }
   .pSub{ font-size:11px; color:var(--sub); margin-top:3px; line-height:1.6; }
+  /* ★MAN-01 2026-12-26 物件ごとの清掃マニュアル（自分の担当の行にだけ出る） */
+  .pMan{ display:inline-block; margin-top:4px; font-size:12px; color:#1565c0; text-decoration:none; border:1px solid #90caf9; border-radius:6px; padding:3px 8px; background:#e3f2fd; }
   .pSub .wn{ color:#c62828; }
   .pDur{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:6px; }
   .pDur .l{ font-size:12px; color:#666; min-width:74px; }
@@ -1613,6 +1615,8 @@
           '<div class="pBody">' +
             '<div class="pNm">' + (i+1) + '. ' + esc(it.prop) + '</div>' +
             '<div class="pSub">' + sub.join('　/　') + '</div>' +
+            // ★MAN-01 自社用マニュアル（サーバーが本人の担当の行にだけ入れる。https 以外は出さない）
+            (/^https:\/\//.test(String(it.manual || '')) ? '<a class="pMan" href="' + esc(it.manual) + '" target="_blank" rel="noopener">📘 マニュアル</a>' : '') +
             '<select ' + (it.locked?'disabled':'') +
               ' onchange="planTime(' + di + ',' + i + ',this.value)">' + planOptions(it) + '</select>' +
             (it.locked ? '<div class="pLock">🔒 ' + esc(it.lockReason) + '</div>' : '') +
