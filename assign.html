@@ -390,7 +390,8 @@ const $ = function(id){ return document.getElementById(id); };
 // ★v7.42 日付の書き方を1か所に集約。予定=8/29(土) / シフト=8/29（0詰めなし）
 // ★v7.43 画面に版数を出す。LINEはキャッシュが強く「どのファイルを見ているか」が分からなくなる。
 //   ここが古いままなら、エンドポイントURLの ?v= を上げてください。
-const APP_VER = 'v8.52';   // ★v8.52 担当の「人以外の枠」に業者の会社（インターコミュニケート・ステイズクリーン）を出す（サーバーの vendors から）
+const APP_VER = 'v8.53';   // ★v8.53 保存（ab_apply）は70秒待つ。サーバーが順番待ちを45秒まで待つため
+// const APP_VER = 'v8.52';   // ★v8.52 担当の「人以外の枠」に業者の会社（インターコミュニケート・ステイズクリーン）を出す（サーバーの vendors から）
 // const APP_VER = 'v8.51';   // ★v8.51 担当に「タイミー」を足す（チェックが要る）。外注の回の「チェック不要」の理由を直す
 // const APP_VER = 'v8.50';   // ★v8.50 1名でも入っていれば未アサイン・赤い日に出さない
 // const APP_VER = 'v8.49';   // ★v8.49 清掃予定（人ごとの列・未アサインの箱）に滞在期間を出す
@@ -491,6 +492,8 @@ let TAB = 'jobs';
 //   承認（oa_act）は中で自動確定をやり直すため、挙手の送信と同じくらい時間がかかる。
 //   実測: hand_submit は 25.506秒 / 27.507秒（2026-10-10 の実行ログ）。
 //   既定の25秒のままだと、サーバは反映を終えているのに画面だけが失敗と出る。
+// ★v8.53 保存（ab_apply）の待ち時間。サーバーは sync と重なると順番待ちを45秒まで待つ（AssignApply.gs AA_LOCK_MS）
+const AB_SAVE_MS = 70000;
 function jsonp(url, ms){
   return new Promise(function(resolve,reject){
     const cb = 'ab_'+Date.now()+'_'+Math.floor(Math.random()*100000);
@@ -1788,7 +1791,7 @@ function saveReorder(){
   try { var sb = $('rod-save'); if(sb){ sb.disabled = true; sb.textContent = '保存しています…'; } } catch(e){}
 
   jsonp(GAS_URL+'?mode=ab_apply&userId='+encodeURIComponent(me.userId)
-        +'&payload='+encodeURIComponent(JSON.stringify({ items: items })))
+        +'&payload='+encodeURIComponent(JSON.stringify({ items: items })), AB_SAVE_MS)   // ★v8.53
   .then(function(res){
     if(res && res.ok){
       closeReorder();
@@ -2290,7 +2293,7 @@ function saveEdit(){
   const payload = { items: [it] };
 
   jsonp(GAS_URL+'?mode=ab_apply&userId='+encodeURIComponent(me.userId)
-        +'&payload='+encodeURIComponent(JSON.stringify(payload)))
+        +'&payload='+encodeURIComponent(JSON.stringify(payload)), AB_SAVE_MS)   // ★v8.53
   .then(function(res){
     if(res && res.ok){
       closeEdit();
